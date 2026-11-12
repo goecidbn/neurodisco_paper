@@ -1,4 +1,4 @@
-methodspaper/data: includes spike-file as .h5, LED_timestamps as .npz, grouped_handshakes and sync_log as .csv and config.toml, which is needed for UnitProcessor in the plotting codes. Specifics about Recording 975 and 1216 can be found in the title of each file (i.e. HS277 -> Headstage 277)
+methodspaper/data: includes spike-file as .h5, LED_timestamps as .npz, grouped_handshakes and sync_log as .csv and config.toml, which is needed for UnitProcessor in the plotting codes. Specifics about Recording 875 and 1216 can be found in the title of each file (i.e. HS277 -> Headstage 277)
 
 plots: included example plots for unit 26_2 and other plots shown in Figure 5
 
