@@ -1,0 +1,307 @@
+"""Tests of the burstcorr package.
+
+Fast tests use small synthetic data. Tests marked with the example data
+(about 30 s) are skipped when the files are missing. The complete
+latency-rank analysis takes several minutes and runs only when the
+environment variable ``RUN_SLOW_TESTS=1`` is set.
+
+Run from the package root with ``python -m pytest tests``.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import h5py
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from scipy.stats import kendalltau, spearmanr
+
+from burstcorr.burst_stats import summarize_pop_mfr_by_condition
+from burstcorr.config import CONDITION_ORDER, AnalysisConfig
+from burstcorr.detection import (
+    merge_bursts_by_quiet_gap,
+    run_burst_detection_over_intervals,
+)
+from burstcorr.io import load_spike_times
+from burstcorr.rates import relative_firing_rate_matrix
+from burstcorr.similarity import rank_similarity
+from burstcorr.stimuli import (
+    ExampleEvent,
+    first_stimulation_onset,
+    spontaneous_example,
+    stimulation_example,
+)
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE_CSV = PACKAGE_ROOT / "example_data" / (
+    "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h_stimtimes_voltage_combination.csv"
+)
+EXAMPLE_H5 = PACKAGE_ROOT / "example_data" / (
+    "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h-1N-14p4I-2N_"
+    "pois008-025_5p2V-5p5V-6V_DIV22_3_spikesonly.h5"
+)
+HAS_EXAMPLE = EXAMPLE_CSV.is_file() and EXAMPLE_H5.is_file()
+needs_example = pytest.mark.skipif(not HAS_EXAMPLE, reason="example data not available")
+
+
+def _stimulus_table() -> pd.DataFrame:
+    """Two 100 s spontaneous intervals, one stimulation, one spontaneous."""
+    return pd.DataFrame(
+        {
+            "start": [0.0, 100.0, 200.0, 300.0],
+            "end": [100.0, 200.0, 300.0, 400.0],
+            "pattern": ["spont", "spont", "0.08", "spont"],
+            "voltage": [np.nan, np.nan, 6.0, np.nan],
+        }
+    )
+
+
+def _regular_spikes(rate_hz: float, start: float, end: float) -> np.ndarray:
+    """Evenly spaced spikes at ``rate_hz`` in ``[start, end)``."""
+    return np.arange(start, end, 1.0 / rate_hz) + 0.5 / rate_hz
+
+
+# --------------------------------------------------------------- config / io
+def test_merge_gap_is_converted_to_bins():
+    assert AnalysisConfig().min_quiet_bins == 100
+    assert AnalysisConfig(min_quiet_gap_s=0.3).min_quiet_bins == 30
+    with pytest.raises(ValueError, match="multiple"):
+        AnalysisConfig(min_quiet_gap_s=0.305)
+
+
+def test_load_spike_times_rejects_negative_times(tmp_path):
+    good, bad = tmp_path / "good.h5", tmp_path / "bad.h5"
+    with h5py.File(good, "w") as handle:
+        handle["unit_a"] = np.array([0.5, 1.0])
+    with h5py.File(bad, "w") as handle:
+        handle["unit_a"] = np.array([0.5, -1.0])
+    np.testing.assert_array_equal(load_spike_times(good)["unit_a"], [0.5, 1.0])
+    with pytest.raises(ValueError, match="negative"):
+        load_spike_times(bad)
+
+
+# --------------------------------------------------------------- detection
+def test_quiet_gap_merge_threshold():
+    mask = np.array([1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], dtype=bool)
+    # Gap of 3 bins is filled with min_quiet_bins=4, gap of 4 bins is kept.
+    merged = merge_bursts_by_quiet_gap(mask, min_quiet_bins=4)
+    np.testing.assert_array_equal(
+        merged, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0]
+    )
+    # Leading/trailing quiet runs are never filled; 0 or 1 disables merging.
+    np.testing.assert_array_equal(merge_bursts_by_quiet_gap(mask, min_quiet_bins=1), mask)
+
+
+def test_detection_applies_the_configured_merge_gap():
+    # Two population bursts (5 synchronous units) separated by 0.5 s.
+    rng = np.random.default_rng(1)
+    spikes = {}
+    for unit in range(5):
+        burst_1 = 10.0 + np.arange(6) * 0.005
+        burst_2 = 10.6 + np.arange(6) * 0.005
+        background = np.sort(rng.uniform(0, 20, 20))
+        spikes[f"u{unit}"] = np.sort(np.r_[burst_1, burst_2, background])
+    intervals = pd.DataFrame({"start": [0.0], "end": [20.0], "wid": [0]})
+
+    def n_bursts(gap_s: float) -> int:
+        config = AnalysisConfig(min_quiet_gap_s=gap_s)
+        result = run_burst_detection_over_intervals(
+            intervals, spikes, config.burst_detect_bin_s,
+            min_quiet_bins=config.min_quiet_bins,
+        )[0]
+        mask = result["burst_mask"].astype(int)
+        return int(np.sum(np.diff(np.r_[0, mask]) == 1))
+
+    assert n_bursts(1.0) == 1
+    assert n_bursts(0.3) == 2
+
+
+# --------------------------------------------------------------- reference
+def test_reference_uses_first_spontaneous_interval():
+    from burstcorr.pipeline import select_reference_intervals
+    from burstcorr.stimuli import select_spontaneous_windows
+
+    spontaneous = select_spontaneous_windows(_stimulus_table())
+    first = select_reference_intervals(spontaneous, 1)
+    assert list(first["original_start"]) == [0.0]
+    assert list(select_reference_intervals(spontaneous, 2)["original_start"]) == [0.0, 100.0]
+    # The third spontaneous interval follows the stimulation and is rejected.
+    with pytest.raises(ValueError, match="before the first stimulation"):
+        select_reference_intervals(spontaneous, 3)
+
+
+# --------------------------------------------------------------- similarity
+def test_rank_similarity_matches_scipy_on_overlap():
+    rng = np.random.default_rng(0)
+    x = rng.permutation(20).astype(float)
+    y = rng.permutation(20).astype(float)
+    x[[1, 5]] = np.nan
+    y[[5, 9]] = np.nan
+    shared = np.isfinite(x) & np.isfinite(y)
+    assert rank_similarity(x, y, min_overlap=10, metric="kendall") == pytest.approx(
+        kendalltau(x[shared], y[shared]).statistic
+    )
+    assert rank_similarity(x, y, min_overlap=10, metric="spearman") == pytest.approx(
+        spearmanr(x[shared], y[shared]).statistic
+    )
+    assert np.isnan(rank_similarity(x, y, min_overlap=18, metric="kendall"))
+
+
+def test_latency_order_puts_silent_units_last():
+    from burstcorr.ranks import first_spike_latencies, latency_order
+
+    spikes = [np.array([1.05, 1.2]), np.array([0.5]), np.array([1.01]), np.array([1.03])]
+    latencies = first_spike_latencies(spikes, 1.0, 1.1)
+    np.testing.assert_allclose(latencies[[0, 2, 3]], [0.05, 0.01, 0.03])
+    assert np.isinf(latencies[1])
+    assert list(latency_order(latencies)) == [2, 3, 0, 1]
+
+
+# --------------------------------------------------------------- stimuli / rates
+def test_first_stimulation_onset():
+    assert first_stimulation_onset(_stimulus_table()) == 200.0
+
+
+def test_relative_rates_use_pre_stimulation_baseline():
+    # Unit a: 2 Hz before stimulation, 4 Hz afterwards -> relative rate 2.
+    spikes = {
+        "a": np.r_[_regular_spikes(2, 0, 200), _regular_spikes(4, 200, 400)],
+        "b": _regular_spikes(1, 0, 400),
+    }
+    matrix, info = relative_firing_rate_matrix(
+        spikes, _stimulus_table(), n_splits=2, row_order_seed=None
+    )
+    assert list(matrix.index) == ["a", "b"]
+    assert matrix.shape == (2, 8)
+    np.testing.assert_allclose(matrix.loc["a"].to_numpy(), [1, 1, 1, 1, 2, 2, 2, 2])
+    np.testing.assert_allclose(matrix.loc["b"].to_numpy(), 1.0)
+    assert info.set_index("unit").loc["a", "n_baseline_windows"] == 4
+
+
+def test_relative_rates_exclusions_are_reported():
+    spikes = {
+        "active": _regular_spikes(2, 0, 400),
+        "silent_baseline": _regular_spikes(2, 250, 400),
+        "removed": _regular_spikes(2, 0, 400),
+    }
+    matrix, info = relative_firing_rate_matrix(
+        spikes, _stimulus_table(), exclude_units=["removed"], row_order_seed=None
+    )
+    assert list(matrix.index) == ["active"]
+    reasons = info.set_index("unit")["exclusion_reason"]
+    assert reasons["silent_baseline"] == "no baseline spikes"
+    assert reasons["removed"] == "excluded by user"
+    with pytest.raises(ValueError, match="unknown units"):
+        relative_firing_rate_matrix(spikes, _stimulus_table(), exclude_units=["typo"])
+
+
+def test_stimulation_example_selects_presentation():
+    table = pd.DataFrame(
+        {
+            "start": [0.0, 10.0, 20.0, 30.0],
+            "end": [10.0, 20.0, 30.0, 40.0],
+            "pattern": ["0.08", "spont", "0.08", "0.25"],
+            "voltage": [6.0, np.nan, 6.0, 6.0],
+        }
+    )
+    assert stimulation_example(table, "0.08", 6.0, 1) == ExampleEvent(
+        "0.08_6.0", 20.0, (20.0, 30.0)
+    )
+    with pytest.raises(IndexError):
+        stimulation_example(table, "0.25", 6.0, 1)
+
+
+def test_pop_mfr_summary_order_and_values():
+    table = pd.DataFrame(
+        {"condition": ["b", "a", "a", "c"], "pop_mfr": [3.0, 1.0, 2.0, 5.0]}
+    )
+    summary = summarize_pop_mfr_by_condition(table, condition_order=["a", "b"])
+    assert list(summary["condition"]) == ["a", "b", "c"]
+    np.testing.assert_allclose(summary["mean"], [1.5, 3.0, 5.0])
+    np.testing.assert_allclose(summary.loc[0, "std"], np.std([1.0, 2.0], ddof=1))
+    assert list(summary["count"]) == [2, 1, 1]
+
+
+def test_overview_figure_builds_from_synthetic_data():
+    from burstcorr.plot_firing_rate import plot_firing_rate_overview
+
+    rng = np.random.default_rng(0)
+    spikes = {f"u{i}": np.sort(rng.uniform(0, 400, 400)) for i in range(5)}
+    matrix, _ = relative_firing_rate_matrix(spikes, _stimulus_table())
+    burst_statistics = pd.DataFrame(
+        {
+            "condition": ["spont_nan", "0.08_6.0", "spont_nan"],
+            "time_h": [0.01, 0.07, 0.1],
+            "pop_mfr": [1.0, 2.0, 1.5],
+            "n_bursts_per_min": [3.0, 4.0, 3.5],
+            "avg_units_participating": [4.0, 3.0, 4.0],
+            "frac_spikes_in_bursts": [0.9, 0.5, 0.8],
+        }
+    )
+    time_h = np.arange(0, 400) / 3600
+    stimulation = stimulation_example(_stimulus_table(), "0.08", 6.0, 0)
+    figure, axes = plot_firing_rate_overview(
+        relative_rates=matrix,
+        burst_statistics=burst_statistics,
+        pop_rate_time_h=time_h,
+        pop_rate_hz=rng.uniform(0, 5, time_h.size),
+        spikes_by_unit=spikes,
+        examples=[spontaneous_example(50.0), stimulation, stimulation],
+        recording_duration_h=400 / 3600,
+        rate_window_s=100,
+        rate_pre_s=20,
+    )
+    assert len(axes["rate"]) == len(axes["raster_s"]) == len(axes["raster_ms"]) == 3
+    plt.close(figure)
+
+
+# --------------------------------------------------------------- example data
+@needs_example
+def test_example_data_burst_statistics():
+    from burstcorr.pipeline import compute_burst_statistics
+
+    stim_times = pd.read_csv(EXAMPLE_CSV)
+    spikes = load_spike_times(EXAMPLE_H5)
+    statistics = compute_burst_statistics(stim_times, spikes)
+    assert len(statistics) == 236
+    assert int(statistics["n_bursts"].sum()) == 3334
+
+    table = summarize_pop_mfr_by_condition(statistics, condition_order=CONDITION_ORDER)
+    assert list(table["condition"]) == list(CONDITION_ORDER)
+    assert list(table["count"]) == [140, 16, 16, 16, 16, 16, 16]
+    np.testing.assert_allclose(
+        table["mean"],
+        [1.3231207873701578, 1.3069965277777778, 1.3640451388888888,
+         1.576484375, 1.1848697916666666, 1.1332638888888888, 1.2528125],
+        rtol=0, atol=1e-12,
+    )
+
+
+@needs_example
+@pytest.mark.skipif(
+    os.environ.get("RUN_SLOW_TESTS") != "1",
+    reason="set RUN_SLOW_TESTS=1 to run the full analysis (several minutes)",
+)
+def test_example_data_full_analysis():
+    from burstcorr.pipeline import analyze_recording, compute_burst_statistics
+
+    stim_times = pd.read_csv(EXAMPLE_CSV)
+    spikes = load_spike_times(EXAMPLE_H5)
+    result = analyze_recording(stim_times, spikes)
+    assert len(result["burst_table"]) == 3334
+    assert int(result["burst_table"]["is_reference"].sum()) == 18
+    assert len(result["pairwise_table"]) == 1_953_329
+    assert len(result["first_burst_table"]) == 91
+    pd.testing.assert_frame_equal(
+        compute_burst_statistics(stim_times, spikes),
+        result["burst_statistics_table"],
+        check_exact=True,
+    )
