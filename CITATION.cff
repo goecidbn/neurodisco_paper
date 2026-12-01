@@ -4,17 +4,26 @@ title: "NeuroDisco: code of the figures"
 type: software
 license: AGPL-3.0-or-later
 repository-code: "https://github.com/goecidbn/neurodisco_paper"
+# The authors of the code; the paper and all its authors are below.
 authors:
   - family-names: Adler
-    given-names: "C. S."
+    given-names: "Cyprian S."
+    orcid: "https://orcid.org/0009-0005-0135-119X"
   - family-names: Kerger
-    given-names: "H. Z."
+    given-names: "Hannah Zoé"
+    orcid: "https://orcid.org/0009-0002-7282-508X"
   - family-names: Bode
-    given-names: "L. A."
+    given-names: "Laslo Addy"
+    orcid: "https://orcid.org/0009-0004-1818-1310"
   - family-names: Schwarz
-    given-names: "F."
+    given-names: "Friedrich"
+    orcid: "https://orcid.org/0009-0001-1167-8365"
   - family-names: Neef
-    given-names: "A."
+    given-names: "Andreas"
+    orcid: "https://orcid.org/0000-0003-4445-7478"
+# Names and ORCID iDs as bioRxiv lists them for version 1. Where the author
+# block of the page and the citation data of bioRxiv spell a surname
+# differently (Priesemann, Diaz-Maue), the citation data are followed.
 preferred-citation:
   type: article
   title: "NeuroDisco: Interfacing neuronal populations - cell by cell, millisecond by millisecond, day by day"
@@ -23,18 +32,46 @@ preferred-citation:
   doi: "10.64898/2026.11.08.764989"
   url: "https://www.biorxiv.org/content/10.64898/2026.11.08.764989v1"
   authors:
-    - {family-names: Adler, given-names: "C. S."}
-    - {family-names: Schwarz, given-names: "F."}
-    - {family-names: Kerger, given-names: "H. Z."}
-    - {family-names: "Sreekrishnapurath Variyam", given-names: "H. P."}
-    - {family-names: Ruschmeyer, given-names: "T. S."}
-    - {family-names: Bode, given-names: "L. A."}
-    - {family-names: Preuss, given-names: "F."}
-    - {family-names: Vogel, given-names: "J."}
-    - {family-names: Priesemann, given-names: "V."}
-    - {family-names: Schoenekess, given-names: "M."}
-    - {family-names: Barbery, given-names: "J."}
-    - {family-names: Diaz-Maue, given-names: "L."}
-    - {family-names: Wolf, given-names: "F."}
-    - {family-names: Schottdorf, given-names: "M."}
-    - {family-names: Neef, given-names: "A."}
+    - family-names: Adler
+      given-names: "Cyprian S."
+      orcid: "https://orcid.org/0009-0005-0135-119X"
+    - family-names: Schwarz
+      given-names: "Friedrich"
+      orcid: "https://orcid.org/0009-0001-1167-8365"
+    - family-names: Kerger
+      given-names: "Hannah Zoé"
+      orcid: "https://orcid.org/0009-0002-7282-508X"
+    - family-names: "Sreekrishnapurath Variyam"
+      given-names: "Hari Prasad"
+      orcid: "https://orcid.org/0000-0002-4205-4213"
+    - family-names: Ruschmeyer
+      given-names: "Tabea"
+    - family-names: Bode
+      given-names: "Laslo Addy"
+      orcid: "https://orcid.org/0009-0004-1818-1310"
+    - family-names: Preuss
+      given-names: "Felix"
+      orcid: "https://orcid.org/0009-0000-0184-3243"
+    - family-names: Vogel
+      given-names: "Julian"
+      orcid: "https://orcid.org/0009-0004-3157-7993"
+    - family-names: Priesemann
+      given-names: "Viola"
+      orcid: "https://orcid.org/0000-0001-8905-5873"
+    - family-names: "Schönekeß"
+      given-names: "Markus"
+    - family-names: "Barbéry"
+      given-names: "Joséphine"
+      orcid: "https://orcid.org/0009-0009-7404-320X"
+    - family-names: "Diaz-Maue"
+      given-names: "Laura"
+      orcid: "https://orcid.org/0000-0001-8173-4871"
+    - family-names: Wolf
+      given-names: "Fred"
+      orcid: "https://orcid.org/0000-0002-7068-3762"
+    - family-names: Schottdorf
+      given-names: "Manuel"
+      orcid: "https://orcid.org/0000-0002-5468-4255"
+    - family-names: Neef
+      given-names: "Andreas"
+      orcid: "https://orcid.org/0000-0003-4445-7478"
