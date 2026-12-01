@@ -29,3 +29,10 @@ With the defaults nothing changes. Checked for both recordings on NWB files buil
 - Spikes between two stimulations can be shifted differently, because the correction log also holds the lines after the light went off. No panel uses them.
 
 Not checked: an NWB file whose stimulus was synced by pyrave from the raw LED log, which is not in this repository.
+
+sta_panel5F.py has the setting `sta_format = 'nwb'` (default `'npz'`): the three maps are then computed with pyrave from `<base>.nwb` instead of being read from the stored `sta_export` npz in data/STA. pyrave has to be installed for it (`pip install -e <pyrave checkout>`); it is imported in one function, `sta_from_nwb`, and nowhere else. The stored maps are those of the first hour of stimulation, from the four blocks with 8 % of the LEDs lit, in bins of 10 ms; the same is computed from the NWB file.
+
+`sta_correction` says how spikes that fell on the same picture are counted:
+
+- `'none'` (default) counts every spike as an observation of its own, as the stored maps did. Checked for RecID 875 on the NWB file built from the files in data/: the same blocks, 1259 / 343 / 1770 spikes for units 37-1 / 41-2 / 75-1 against 1262 / 343 / 1768 in the stored file, the maps correlate with r = 0.99 / 0.98 / 0.98, the strongest LED is the same, and the peak is z = 12.2 / 25.7 / 21.2 against 12.0 / 27.5 / 24.5. The maps are not identical: single LEDs differ by up to 1.6 / 1.9 / 3.4 z. Where that comes from was not pinned down.
+- `'fano'` is the default of pyrave. Spikes that fell on the same picture are not independent observations, and these units fire in bursts: 91 % / 25 % / 72 % of their spikes share a picture with another spike. A z map made with the stimulus rotated against the spikes holds no receptive field and has to have a standard deviation of 1. Without correction it has 3.9 / 1.3 / 3.6, so the z values of the stored maps are too large by that factor; with `'fano'` it has 1.02 / 0.99 / 1.00, and the peaks are z = 3.2 / 19.3 / 5.9.

@@ -46,10 +46,62 @@ def _find_recid_file(export_dir, recid, dt=None):
 
     return os.path.join(export_dir, sorted(files)[-1])
 
-def plot_three_sta(export_dir, recid, channels, lag=-1, dt=None, vmin=-40, vmax=40, cmap="RdBu_r", titles=None, figsize=None):
+def sta_from_nwb(nwb_path, channels, dt=0.01, lags=range(-5, 1), window_s=3600.0,
+                 coverage=0.08, correction='none'):
+    """The z maps of the given units, computed with pyrave from the NWB file.
 
-    npz_path = _find_recid_file(export_dir, recid, dt=dt)
-    d = np.load(npz_path, allow_pickle=True)
+    The stored sta_export npz holds the maps of the first hour of stimulation,
+    from the blocks with 8 % of the LEDs lit, in bins of 10 ms. The same is
+    computed here: the blocks that start within window_s of the first one and
+    show the given coverage, every frame cut into bins of about dt.
+
+    correction says how spikes that fell on the same picture are counted, see
+    pyrave.rfanalysis.sta: 'none' counts every spike as an observation of its
+    own, which is what the stored maps did; 'fano' is the default of pyrave.
+
+    Returns a dict with Channel, Lag and STA, one entry per unit and lag, laid
+    out like the stored npz.
+
+    The STA itself is not part of this repository. This function is the only
+    place that calls it; pyrave has to be installed (pip install -e <pyrave>).
+    """
+    from pyrave.rfanalysis import binned, sta_of
+    from pyrave.stim import classify_blocks, select_blocks
+    from pyrave.syncing import read_export
+
+    export = read_export(nwb_path)
+    times = export["time_mcs"]
+    kinds = classify_blocks(export)
+    first_start = float(times[kinds[0].first]) / 1e6
+    blocks = [kind.block for kind in kinds
+              if float(times[kind.first]) / 1e6 < first_start + window_s
+              and abs(float(kind.coverage) - coverage) < 0.04]
+    if not blocks:
+        raise ValueError(f"No block with {100 * coverage:g} % of the LEDs lit in the first "
+                         f"{window_s:g} s of stimulation in {os.path.basename(nwb_path)}")
+
+    data = binned(export, select_blocks(export, blocks), units=list(channels),
+                  bin_us=int(round(dt * 1e6)))
+    sta = sta_of(data, lags=lags, correction=correction)
+    found = {"Channel": [], "Lag": [], "STA": []}
+    for channel in channels:
+        for lag in lags:
+            found["Channel"].append(channel)
+            found["Lag"].append(int(lag))
+            found["STA"].append(sta.z[sta.unit(channel), :, :, sta.lag_index(lag)])
+    print(f"STA from {os.path.basename(nwb_path)}: blocks {blocks}, "
+          f"{float(np.asarray(data.durations).sum()) / 1e6:.0f} s of stimulus, "
+          f"spikes {dict(zip(channels, (int(sta.n_spikes[sta.unit(c)]) for c in channels)))}")
+    return {key: np.asarray(value) for key, value in found.items()}
+
+def plot_three_sta(export_dir, recid, channels, lag=-1, dt=None, vmin=-40, vmax=40, cmap="RdBu_r", titles=None, figsize=None, maps=None):
+
+    if maps is None:
+        npz_path = _find_recid_file(export_dir, recid, dt=dt)
+        d = np.load(npz_path, allow_pickle=True)
+    else:
+        # computed from the NWB file, see sta_from_nwb
+        npz_path, d = "the maps computed from the NWB file", maps
     all_channels = np.array(d["Channel"], dtype=str)
     lags = np.array(d["Lag"]).astype(int)
     stas = d["STA"]
@@ -123,10 +175,24 @@ def plot_three_sta(export_dir, recid, channels, lag=-1, dt=None, vmin=-40, vmax=
 export_dir = r"E:\DataAnalysis\file_code_sharing_figure5\data\STA"
 rec_id = 875
 selected_channels = ['Channel_37_1', 'Channel_41_2', 'Channel_75_1']
+
+data_dir       = r"E:\DataAnalysis\file_code_sharing_figure5\data"
+base           = '2025-06-30T16-24-58_RecID-875_45580_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV25_2'
+nwb_file       = f'{base}.nwb'             # the recording as NWB file, exported by MEA X
+sta_format     = 'npz'                     # 'npz': the stored maps in export_dir, 'nwb': computed with pyrave from nwb_file
+sta_correction = 'none'                    # only for 'nwb'. 'none': as the stored maps, 'fano': the default of pyrave, see README
+
+maps = None
+if sta_format == 'nwb':
+    maps = sta_from_nwb(os.path.join(data_dir, nwb_file), selected_channels,
+                        dt=0.01, correction=sta_correction)
+elif sta_format != 'npz':
+    raise ValueError(f"sta_format has to be 'npz' or 'nwb', not {sta_format!r}")
+
 fig, axes = plot_three_sta(
     export_dir,recid=rec_id,channels=selected_channels,
     lag=-1,dt=0.01,vmin=-40,vmax=40,
-    titles=["unit 37-1", "unit 41-2", "unit 75-1"])
+    titles=["unit 37-1", "unit 41-2", "unit 75-1"], maps=maps)
 
 plot_dir = r"E:\DataAnalysis\file_code_sharing_figure5\plots"
 os.makedirs(plot_dir, exist_ok=True)
