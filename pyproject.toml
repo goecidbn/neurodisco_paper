@@ -40,3 +40,5 @@ burstcorr = "fig2_fig3_bursts/burstcorr"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "fig2_fig3_bursts/tests"]
+# warnings of the packages the figures use, not of this code
+filterwarnings = ["ignore::DeprecationWarning", "ignore::SyntaxWarning"]
