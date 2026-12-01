@@ -13,6 +13,8 @@ authors:
     given-names: "L. A."
   - family-names: Schwarz
     given-names: "F."
+  - family-names: Neef
+    given-names: "A."
 preferred-citation:
   type: article
   title: "NeuroDisco: Interfacing neuronal populations - cell by cell, millisecond by millisecond, day by day"
