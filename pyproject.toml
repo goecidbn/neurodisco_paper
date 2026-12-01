@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neurodisco-paper"
+version = "0.1.0"
+description = "Code of the data figures of the NeuroDisco paper"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+# The versions the figures were checked with are pinned in environment.yml.
+# pyrave (receptive fields: Fig. 4, S8, 5F) is not on PyPI and is installed
+# from its repository, see environment.yml.
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "scipy>=1.13",
+  "matplotlib>=3.9",
+  "seaborn>=0.13",
+  "h5py>=3.10",
+  "elephant>=1.1",
+  "neo>=0.14",
+  "quantities>=0.16",
+  "toml",
+]
+
+[project.optional-dependencies]
+test = ["pytest", "nbclient", "nbformat", "ipykernel"]
+
+# Two packages: what the figure folders share, and the burst analysis of
+# Fig. 2 and 3. The scripts of Fig. 4 and 5 are run from their folders.
+[tool.setuptools]
+packages = ["ndpaper", "burstcorr"]
+
+[tool.setuptools.package-dir]
+ndpaper = "ndpaper"
+burstcorr = "fig2_fig3_bursts/burstcorr"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "fig2_fig3_bursts/tests"]
