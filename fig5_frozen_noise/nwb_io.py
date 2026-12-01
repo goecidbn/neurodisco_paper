@@ -1,38 +1,21 @@
-"""Reading a recording from the NWB file exported by MEA X.
+"""The recording of a panel, read from its NWB file in the shapes the panel scripts use.
 
-MEA X writes two files with the same units for a sorted recording
-(``python -m meax.export <store.zarr>``):
+The panel scripts were written for the files of the tools before MEA X and
+pyrave: one dataset of spike times per unit (``<base>_spikesonly.h5``), the
+frames of the LED log (``..._only-de_corrected.npz``), the stimulation blocks
+with their voltage (``..._grouped-handshake.csv``) and the frames the LED log
+lost (``..._only-de_correction_log.csv``). The NWB file of a recording holds
+all of it. ``load_nwb_to_dict`` and ``load_nwb_stimulus`` return it in the
+shapes of those files, so the code after loading stayed as it was.
 
-    <base>_spikesonly.h5    one dataset of spike times per unit
-    <base>.nwb              NWB file; the units are a table
-
-The panel scripts read the first one with ``load_h5_to_dict``.
-``load_nwb_to_dict`` returns the same dictionary from the second one, so a
-script can be pointed at either by its ``spike_format`` setting.
-
-Once pyrave has synced the stimulus, the NWB file also holds what the panel
-scripts otherwise read from three files of the tools before pyrave
-(``..._only-de_corrected.npz``, ``..._grouped-handshake.csv`` and
-``..._only-de_correction_log.csv``): the start of every frame, the
-stimulation blocks with their voltage, and which frames the LED log lost.
-``load_nwb_stimulus`` returns all three in the form the scripts use, chosen
-by their ``stimulus_format`` setting.
-
-An NWB file is an HDF5 file with a fixed layout, so h5py is all that is needed.
+The NWB file itself is read by ``ndpaper.nwb``.
 """
 
 import h5py
 import numpy as np
 import pandas as pd
 
-STIMULUS_FRAMES = 'stimulus/presentation/StimulusPatterns'
-STIMULUS_VALID = 'stimulus/presentation/StimulusFrameValid'
-STIMULUS_BLOCKS = 'intervals/stimulus_blocks'
-
-
-def _text(value):
-    """A string read from an HDF5 file arrives as bytes."""
-    return value.decode('utf-8') if isinstance(value, bytes) else str(value)
+from ndpaper.nwb import UNITS, read_blocks, read_frames, read_units
 
 
 def load_nwb_to_dict(filename):
@@ -53,24 +36,16 @@ def load_nwb_to_dict(filename):
         filename (str): Name of the NWB file to load.
 
     Returns:
-        dict: {unit name: spike times in seconds}, like ``load_h5_to_dict``.
+        dict: {unit name: spike times in seconds}.
     """
     with h5py.File(filename, 'r') as f:
-        if 'units' not in f or 'spike_times' not in f['units']:
-            raise ValueError(f"{filename} has no units table with spike times.")
-        units = f['units']
-        if 'unit_name' not in units:
+        if UNITS in f and 'spike_times' in f[UNITS] and 'unit_name' not in f[UNITS]:
             raise ValueError(
                 f"{filename} has no units/unit_name column, so its units "
                 "cannot be matched to Channel_<electrode>_<cluster>. Export "
                 "the recording with MEA X (python -m meax.export)."
             )
-        times = np.asarray(units['spike_times'][()], dtype=float)
-        ends = np.asarray(units['spike_times_index'][()], dtype=np.int64)
-        names = [_text(name) for name in units['unit_name'][()]]
-
-    starts = np.concatenate([[0], ends[:-1]])
-    return {name: times[start:end] for name, start, end in zip(names, starts, ends)}
+    return read_units(filename)
 
 
 def load_nwb_stimulus(filename, load_patterns=False):
@@ -130,25 +105,9 @@ def load_nwb_stimulus(filename, load_patterns=False):
     Returns:
         tuple: (led_data, handshake_df, index_offset)
     """
-    with h5py.File(filename, 'r') as f:
-        if STIMULUS_FRAMES not in f or STIMULUS_BLOCKS not in f:
-            raise ValueError(
-                f"{filename} holds no synced stimulus with its blocks. Add it "
-                "with MEA X: python -m meax.export <file.nwb> --stimulus "
-                "<RecID-n.npz>"
-            )
-        seconds = np.asarray(f[STIMULUS_FRAMES]['timestamps'][()], dtype=float)
-        logged = np.ones(len(seconds), dtype=bool)
-        if STIMULUS_VALID in f:
-            logged = np.asarray(f[STIMULUS_VALID]['data'][()]).astype(bool)
-        patterns = None
-        if load_patterns:
-            frames = np.asarray(f[STIMULUS_FRAMES]['data'][()], dtype=np.uint8)
-            patterns = np.packbits(frames.reshape(len(frames), -1), axis=1, bitorder='little')
-        blocks = f[STIMULUS_BLOCKS]
-        table = {name: blocks[name][()] for name in (
-            'start_time', 'stop_time', 'block', 'first_frame', 'n_frames', 'voltage',
-            'coverage', 'coverage_nominal', 'sequence', 'pattern_label')}
+    frames = read_frames(filename, patterns=load_patterns)
+    seconds, logged, patterns = frames['seconds'], frames['valid'], frames['patterns']
+    table = {name: column.to_numpy() for name, column in read_blocks(filename).items()}
 
     voltage = np.asarray(table['voltage'], dtype=float)
     if np.isnan(voltage).any():
@@ -178,7 +137,7 @@ def load_nwb_stimulus(filename, load_patterns=False):
                         table['coverage_nominal'])
     percentage = [f"{int(round(value * 100))}%" for value in coverage]
 
-    labels = [_text(label).strip() for label in table['pattern_label']]
+    labels = [str(label).strip() for label in table['pattern_label']]
     if labels and all(label.isdigit() for label in labels):
         pattern = [int(label) for label in labels]
     else:

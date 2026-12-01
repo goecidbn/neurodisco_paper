@@ -1,7 +1,6 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import toml
-import h5py 
 import numpy as np 
 import os 
 import seaborn as sns
@@ -9,6 +8,7 @@ import quantities as pq
 from neo import SpikeTrain
 from elephant.spike_train_correlation import spike_time_tiling_coefficient
 import re 
+from ndpaper.data import nwb_of, output_dir
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
 
 Experiment = "192blocks"
@@ -21,15 +21,7 @@ match  = re.search(r'RecID-(\d+)_(\d+)', base)
 rec_id = int(match.group(1))
 MEA    = match.group(2)
 
-data_dir            = r'E:\DataAnalysis\file_code_sharing_figure5\data'
-
-csv_file           = f'{base}_only-de_correction_log.csv'
-h5_file            = f'{base}_spikesonly.h5'
-nwb_file           = f'{base}.nwb'             # the same units as NWB file, exported by MEA X
-spike_format       = 'h5'                      # 'h5': read h5_file, 'nwb': read nwb_file
-stimulus_format    = 'npz'                     # 'npz': read led_file and the two csv files, 'nwb': read frames and blocks from nwb_file
-led_file           = f'{base}_only-de_corrected.npz'
-handshake_csv_file = f'{base}_grouped-handshake.csv'
+nwb_file = nwb_of(rec_id)   # the recording as NWB file: data/<base>.nwb, see data/README.md
 
 plt.rcParams.update({
     "figure.dpi":        600,
@@ -59,26 +51,6 @@ class UnitProcessor:
         self.data_dict = data_dict
         self.led_timestamps = led_data['timestamps'] / 1e6
         self.patterns = led_data['patterns']
-
-def load_h5_to_dict(filename):
-    """
-    Loads an HDF5 file and converts it into a dictionary.
-
-    Args:
-        filename (str): Name of the HDF5 file to load.
-
-    Returns:
-        dict: Dictionary loaded from the HDF5 file.
-    """
-    with h5py.File(filename, 'r') as f:
-        data = {}
-        for key in f.keys():
-            value = f[key][()]
-            if isinstance(value, np.ndarray):
-                data[key] = value
-            else:
-                data[key] = value[0]
-        return data
 
 def fix_spike_times_shift(data):
     
@@ -191,22 +163,12 @@ def get_average_sttc(sttc_matrix):
     return np.mean(off_diagonal_values)
 
 #--------------------------------------- Load data ---------------------------------------------------------------------------------------------#
-h5_filename = os.path.join(data_dir, h5_file)
-led_filename = os.path.join(data_dir, led_file)
-config_file = os.path.join(data_dir, 'config.toml')
-csv_join = os.path.join(data_dir, csv_file)
-handshake_join = os.path.join(data_dir, handshake_csv_file)
+config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.toml')
 
-if spike_format == 'nwb':
-    data_dict = load_nwb_to_dict(os.path.join(data_dir, nwb_file))
-else:
-    data_dict = load_h5_to_dict(h5_filename)
-if stimulus_format == 'nwb':
-    # frame times, stimulation blocks (with their voltage) and the frames the
-    # LED log lost, all from the NWB file
-    led_data, handshake_df, index_offset = load_nwb_stimulus(os.path.join(data_dir, nwb_file))
-else:
-    led_data = np.load(led_filename, allow_pickle=True)
+# spike times of the units; frame times, stimulation blocks (with their voltage)
+# and the frames the LED log lost
+data_dict = load_nwb_to_dict(nwb_file)
+led_data, handshake_df, index_offset = load_nwb_stimulus(nwb_file)
 
 data_dict_corrected = fix_spike_times_shift(data_dict)
 
@@ -215,14 +177,8 @@ analysis = UnitProcessor(data_dict_corrected, led_data, config_file=config_file,
 # Get LED timestamps
 led_timestamps = analysis.led_timestamps
 
-# Load LED timestamp indices and shift offsets from CSV
-if stimulus_format == 'nwb':
-    # one offset per frame, as the correction log has one per line
-    led_indices, shift_offsets = np.arange(len(index_offset)), index_offset * de_length
-else:
-    csv_correction = pd.read_csv(csv_join, usecols=['original_index', 'index_offset'])
-    led_indices   = csv_correction['original_index'].values
-    shift_offsets = csv_correction['index_offset'].values * de_length
+# One shift per frame: minus the frames the LED log lost before it in its block
+led_indices, shift_offsets = np.arange(len(index_offset)), index_offset * de_length
 
 # Full shift array aligned with led_timestamps
 full_shift_array = np.zeros(len(led_timestamps))
@@ -262,8 +218,6 @@ condition_map = {
 onset_values_dict = {key: [] for key in condition_map.values()}
 
 # Load onset_values from grouped_handshakes (single read)
-if stimulus_format != 'nwb':   # else read from the NWB file above
-    handshake_df = pd.read_csv(handshake_join, usecols=['first_pattern_index', 'voltage', 'pattern', 'percentage'])
 for onset, voltage, duration, pct in zip(
     handshake_df['first_pattern_index'].values,
     handshake_df['voltage'].values,
@@ -302,7 +256,7 @@ all_channels = list(all_spike_times_shifted.keys())
 # Plot / output settings 
 figsize  = (0.6*3.54, 3.1)
 pattern_tag = "".join(sorted({p[0] for p in patterns_to_analyze}))   # 'A', 'B' or 'AB', only used for filename
-save_dir = r"E:\DataAnalysis\file_code_sharing_figure5\plots"
+save_dir = output_dir('fig5')
 os.makedirs(save_dir, exist_ok=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -337,6 +291,7 @@ for pattern in patterns_to_analyze:
 # x-axis: voltage  |  each point: one average STTC value per unit per pattern
 # ─────────────────────────────────────────────────────────────────────────────
 
+np.random.seed(0)   # the dots are spread sideways at random; with a fixed seed the panel is the same on every run
 for dt in dt_values:
     fig, ax = plt.subplots(figsize=figsize)
 
