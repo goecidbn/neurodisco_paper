@@ -1,0 +1,86 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper it belongs to."
+title: "NeuroDisco: code of the figures"
+type: software
+license: AGPL-3.0-or-later
+repository-code: "https://github.com/goecidbn/neurodisco_paper"
+# The authors of the code; the paper and all its authors are below.
+authors:
+  - family-names: Adler
+    given-names: "Cyprian S."
+    orcid: "https://orcid.org/0009-0005-0135-119X"
+  - family-names: Kerger
+    given-names: "Hannah Zoé"
+    orcid: "https://orcid.org/0009-0002-7282-508X"
+  - family-names: Bode
+    given-names: "Laslo Addy"
+    orcid: "https://orcid.org/0009-0004-1818-1310"
+  - family-names: Schwarz
+    given-names: "Friedrich"
+    orcid: "https://orcid.org/0009-0001-1167-8365"
+  - family-names: Neef
+    given-names: "Andreas"
+    orcid: "https://orcid.org/0000-0003-4445-7478"
+# The authors of version 2 of the preprint, in its order. Adler and Schwarz
+# contributed equally, as did Schottdorf and Neef; CFF has no field for that.
+# Every ORCID iD was checked against its public record.
+preferred-citation:
+  type: article
+  title: "NeuroDisco: Interfacing neuronal populations - cell by cell, millisecond by millisecond, day by day"
+  journal: bioRxiv
+  year: 2026
+  doi: "10.64898/2026.11.08.764989"
+  url: "https://www.biorxiv.org/content/10.64898/2026.11.08.764989"
+  authors:
+    - family-names: Adler
+      given-names: "Cyprian S."
+      orcid: "https://orcid.org/0009-0005-0135-119X"
+    - family-names: Schwarz
+      given-names: "Friedrich"
+      orcid: "https://orcid.org/0009-0001-1167-8365"
+    - family-names: Kerger
+      given-names: "Hannah Zoé"
+      orcid: "https://orcid.org/0009-0002-7282-508X"
+    - family-names: "Sreekrishnapurath Variyam"
+      given-names: "Hari Prasad"
+      orcid: "https://orcid.org/0000-0002-4205-4213"
+    - family-names: Ruschmeyer
+      given-names: "Tabea Selam"
+    - family-names: Bode
+      given-names: "Laslo Addy"
+      orcid: "https://orcid.org/0009-0004-1818-1310"
+    - family-names: Preuss
+      given-names: "Felix"
+      orcid: "https://orcid.org/0009-0000-0184-3243"
+    - family-names: Vogel
+      given-names: "Julian"
+      orcid: "https://orcid.org/0009-0004-3157-7993"
+    - family-names: Nessler
+      given-names: "Stefan"
+      orcid: "https://orcid.org/0009-0007-8710-5233"
+    - family-names: Stadelmann
+      given-names: "Christine"
+      orcid: "https://orcid.org/0000-0003-1766-5458"
+    - family-names: Priesemann
+      given-names: "Viola"
+      orcid: "https://orcid.org/0000-0001-8905-5873"
+    - family-names: Wolf
+      given-names: "Fred"
+      orcid: "https://orcid.org/0000-0002-7068-3762"
+    - family-names: "Schönekeß"
+      given-names: "Markus"
+    - family-names: "Barbéry"
+      given-names: "Joséphine"
+      orcid: "https://orcid.org/0009-0009-7404-320X"
+    - family-names: Diaz
+      given-names: "Laura"
+      orcid: "https://orcid.org/0000-0001-8173-4871"
+    - family-names: Franz
+      given-names: "Jonas"
+      orcid: "https://orcid.org/0000-0001-7523-6622"
+    - family-names: Schottdorf
+      given-names: "Manuel"
+      orcid: "https://orcid.org/0000-0002-5468-4255"
+    - family-names: Neef
+      given-names: "Andreas"
+      orcid: "https://orcid.org/0000-0003-4445-7478"

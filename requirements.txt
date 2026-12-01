@@ -1,0 +1,21 @@
+# The same versions as environment.yml, for pip in a virtual environment of
+# Python 3.12:
+#
+#   python -m pip install -r requirements.txt
+#   python -m pip install -e .
+numpy==1.26.4
+pandas==2.3.2
+scipy==1.16.3
+matplotlib==3.10.6
+seaborn==0.13.2
+h5py==3.14.0
+toml
+elephant==1.1.1
+neo==0.14.2
+quantities==0.16.2
+pyrave @ git+https://github.com/goecidbn/pyrave.git@nwb-reader
+ipykernel
+jupyterlab
+nbclient
+nbformat
+pytest
