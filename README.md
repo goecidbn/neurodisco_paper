@@ -29,7 +29,7 @@ The default rank-similarity statistic is Kendall's tau-b. Only neurons active in
 | `firing_rate_overview.ipynb` | Firing-rate overview figure, burst statistics over time, and population-MFR table (about 1 min) |
 | `burstcorr/config.py` | Analysis parameters and conditions; the single place to change them |
 | `burstcorr/style.py` | Colors, condition labels, axis labels, and Matplotlib settings shared by all figures |
-| `burstcorr/io.py` | Loading of spike-time HDF5 files and of NWB files exported by MEA X |
+| `burstcorr/io.py` | Loading of spike times and stimulus intervals: spike-time HDF5 file and interval CSV, or the NWB file exported by MEA X |
 | `burstcorr/stimuli.py` | Stimulus table, interval selection and slicing, example events |
 | `burstcorr/detection.py` | ISI thresholds, burstlets, population burst mask, quiet-gap merging, burst windows |
 | `burstcorr/burst_stats.py` | Burst statistics per detection interval and per condition |
@@ -59,7 +59,7 @@ Creating the environment takes a few minutes. All dependencies are open source; 
 
 ## Input data
 
-Each recording needs two files.
+Each recording needs two files, or the one NWB file that the MEA X export writes (see [NWB file](#nwb-file-exported-by-mea-x)).
 
 ### Spike-time HDF5 file
 
@@ -80,9 +80,19 @@ The example file contains spike times after correction for the 32-bit sample-cou
 
 Optional `wid` and `filename` columns are retained. If absent, the pipeline creates an interval identifier and an empty filename field. Spike times and interval boundaries must use the same clock and units. Event-style stimulation files can be converted with `burstcorr.csv_converter.convert_recording_csv` (optional cell in `burst_correlation_pipeline.ipynb`).
 
+### NWB file exported by MEA X
+
+The NWB file of a recording (`python -m meax.export <store.zarr>`) holds both inputs once its stimulus has been synced: point `SPIKE_H5` and `STIM_CSV` at the same `.nwb` file. It is read with h5py, so no additional package is needed.
+
+The stimulus intervals come from its table of stimulation blocks (`intervals/stimulus_blocks`), loaded with `burstcorr.io.load_stimulus_table`:
+
+- Each block is one stimulation interval, from the start of its first frame to the end of its last. Its `pattern` is the fraction of lit LEDs stated in the recording name (`coverage_nominal`, e.g. `0.08`), its `voltage` the voltage of the LED driver.
+- The time before, between and after the blocks is filled with spontaneous intervals, from zero to the end of the recording. A stretch longer than `spont_max_s` (300 s by default) is divided into the smallest number of equal parts no longer than that. With this rule the blocks of the example recording give exactly its interval table: 13 spontaneous intervals of 276.9 s in the first hour, so the reference interval stays 0–277 s.
+- The voltage of a block is not part of the LED log. For a recording that ran at several voltages it has to be written into the NWB file from the table of conditions of the experiment (`python -m meax.export <file.nwb> --conditions <table.csv>`); the interval CSV described above is such a table. A file whose blocks carry no voltage is rejected with a message that says so.
+
 ## Running the notebooks
 
-Open either notebook from the package root and run all cells. Both use the example data and relative paths; no edits are needed. To analyze another recording, change `STIM_CSV` and `SPIKE_H5` in the input cell.
+Open either notebook from the package root and run all cells. Both use the example data and relative paths; no edits are needed. To analyze another recording, change `STIM_CSV` and `SPIKE_H5` in the input cell; both may point at the NWB file of the recording.
 
 ### Conditions and parameters
 

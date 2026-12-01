@@ -30,12 +30,18 @@ from burstcorr.detection import (
     merge_bursts_by_quiet_gap,
     run_burst_detection_over_intervals,
 )
-from burstcorr.io import load_spike_times
+from burstcorr.io import (
+    load_spike_times,
+    load_stimulus_table,
+    stimulus_table_from_blocks,
+)
 from burstcorr.rates import relative_firing_rate_matrix
 from burstcorr.similarity import rank_similarity
 from burstcorr.stimuli import (
     ExampleEvent,
     first_stimulation_onset,
+    prepare_stimulus_table,
+    select_windows,
     spontaneous_example,
     stimulation_example,
 )
@@ -357,3 +363,125 @@ def test_example_data_full_analysis():
         result["burst_statistics_table"],
         check_exact=True,
     )
+
+
+def _write_nwb_stimulus_blocks(path, blocks, recording_end_s=None):
+    """Write the stimulation blocks of an NWB file the way the MEA X export
+    lays them out: one dataset per column, text as variable-length strings."""
+    with h5py.File(path, "a") as handle:
+        group = handle.create_group("intervals/stimulus_blocks")
+        for name, values in blocks.items():
+            if isinstance(values[0], str):
+                group.create_dataset(name, data=list(values), dtype=h5py.string_dtype())
+            else:
+                group[name] = np.asarray(values)
+        if recording_end_s is not None:
+            handle.require_group("units")["obs_intervals"] = np.array([[0.0, recording_end_s]])
+
+
+NWB_BLOCKS = {
+    "start_time": [1000.0, 1500.0, 2000.0],
+    "stop_time": [1260.0, 1760.0, 2260.0],
+    "voltage": [5.2, 6.0, 5.5],
+    "coverage": [0.0797, 0.2445, 0.0803],
+    "coverage_nominal": [0.08, 0.25, 0.08],
+    "block": [1, 2, 3],
+    "sequence": [1, 2, 1],
+    "kind": ["poisson", "poisson", "poisson"],
+}
+
+
+def test_stimulus_table_from_nwb_fills_the_time_between_blocks(tmp_path):
+    nwb = tmp_path / "rec.nwb"
+    _write_nwb_stimulus_blocks(nwb, NWB_BLOCKS, recording_end_s=3000.0)
+
+    table = prepare_stimulus_table(load_stimulus_table(nwb))
+    stimulation = table.loc[~table["is_spont"]]
+    np.testing.assert_array_equal(stimulation["start"], [1000.0, 1500.0, 2000.0])
+    np.testing.assert_array_equal(stimulation["end"], [1260.0, 1760.0, 2260.0])
+    np.testing.assert_array_equal(stimulation["voltage"], [5.2, 6.0, 5.5])
+    # the pattern is the fraction stated in the recording name
+    assert stimulation["pattern"].tolist() == ["0.08", "0.25", "0.08"]
+    np.testing.assert_array_equal(stimulation["pattern_val"], [0.08, 0.25, 0.08])
+    assert stimulation["sequence"].tolist() == [1, 2, 1]
+    assert (table["filename"] == "rec.nwb").all()
+
+    # the intervals cover the recording without gap or overlap
+    assert table["start"].iloc[0] == 0.0 and table["end"].iloc[-1] == 3000.0
+    np.testing.assert_array_equal(table["start"].to_numpy()[1:], table["end"].to_numpy()[:-1])
+    np.testing.assert_array_equal(table["wid"], np.arange(len(table)))
+
+    # 1000 s before the first block: four equal parts of 250 s, none longer
+    # than the 300 s limit; 240 s between two blocks stay one interval
+    spontaneous = table.loc[table["is_spont"]]
+    np.testing.assert_allclose(
+        (spontaneous["end"] - spontaneous["start"]).to_numpy(),
+        [250.0] * 4 + [240.0, 240.0] + [740.0 / 3] * 3,
+    )
+    assert spontaneous["voltage"].isna().all()
+
+    whole = load_stimulus_table(nwb, spont_max_s=None)
+    assert int(whole["is_spont"].sum()) == 4
+    selected = select_windows(whole, pattern="0.08", voltage=5.5)
+    assert selected[["start", "end"]].to_numpy().tolist() == [[2000.0, 2260.0]]
+
+
+def test_stimulus_table_from_nwb_needs_voltage_blocks_and_recording_end(tmp_path):
+    without_voltage = tmp_path / "without_voltage.nwb"
+    _write_nwb_stimulus_blocks(
+        without_voltage, {**NWB_BLOCKS, "voltage": [5.2, np.nan, np.nan]}, recording_end_s=3000.0
+    )
+    with pytest.raises(ValueError, match="voltage of 2 of 3 stimulation blocks"):
+        load_stimulus_table(without_voltage)
+
+    without_end = tmp_path / "without_end.nwb"
+    _write_nwb_stimulus_blocks(without_end, NWB_BLOCKS)
+    with pytest.raises(ValueError, match="end of the recording"):
+        load_stimulus_table(without_end)
+    assert load_stimulus_table(without_end, recording_end_s=2500.0)["end"].iloc[-1] == 2500.0
+    with pytest.raises(ValueError, match="after the end of the recording"):
+        load_stimulus_table(without_end, recording_end_s=2200.0)
+
+    units_only = tmp_path / "units_only.nwb"
+    _write_nwb_units(units_only, {"Channel_12_2": np.array([0.5])})
+    with pytest.raises(ValueError, match="no stimulation blocks"):
+        load_stimulus_table(units_only)
+
+    # where the recording name states no coverage, the measured one is used
+    unnamed = tmp_path / "unnamed.nwb"
+    _write_nwb_stimulus_blocks(
+        unnamed, {**NWB_BLOCKS, "coverage_nominal": [np.nan] * 3}, recording_end_s=3000.0
+    )
+    table = load_stimulus_table(unnamed)
+    assert table.loc[~table["is_spont"], "pattern"].tolist() == ["0.08", "0.24", "0.08"]
+
+
+def test_stimulus_table_csv_is_returned_as_stored(tmp_path):
+    csv = tmp_path / "intervals.csv"
+    stored = pd.DataFrame(
+        {"start": [0.0, 10.0], "end": [10.0, 20.0], "pattern": ["spont", "0.08"], "voltage": [np.nan, 5.2]}
+    )
+    stored.to_csv(csv, index=False)
+    pd.testing.assert_frame_equal(load_stimulus_table(csv), stored)
+
+
+@needs_example
+def test_blocks_of_the_example_recording_give_its_interval_table():
+    """The interval table of the example follows from its stimulation
+    blocks alone, which is what an NWB file holds."""
+    stored = pd.read_csv(EXAMPLE_CSV)
+    stimulation = stored.loc[~stored["is_spont"]]
+    blocks = pd.DataFrame({
+        "start": stimulation["start"], "end": stimulation["end"],
+        "voltage": stimulation["voltage"],
+        "coverage": stimulation["pattern"].astype(float),
+        "coverage_nominal": stimulation["pattern"].astype(float),
+    })
+
+    rebuilt = prepare_stimulus_table(
+        stimulus_table_from_blocks(blocks, float(stored["end"].max()))
+    )
+    expected = prepare_stimulus_table(stored)
+    assert len(rebuilt) == len(expected) == 236
+    for column in ("start", "end", "voltage", "pattern", "is_spont", "pattern_val", "wid"):
+        pd.testing.assert_series_equal(rebuilt[column], expected[column], check_dtype=False)
