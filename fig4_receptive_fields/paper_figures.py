@@ -1,0 +1,383 @@
+"""The four panels of the paper that come from these recordings.
+
+    Figure 4A    two spatiotemporal receptive fields across five lags
+    Figure 4E    two cells before and after 16 h of correlated stimulation
+    Figure S8A   how the map fills in as spikes accumulate
+    Figure S8B   whether the field stays over fourteen hours
+
+B, C, D, F and G of Figure 4 are not from this data and are not here.
+
+Every panel returns the figure and the numbers its caption states, so the
+caption can be checked against the picture it describes.
+"""
+
+import os
+import sys
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from paper_numbers import NOMINAL, SETTING, export_of             # noqa: E402
+
+import rf_report                                                  # noqa: E402
+from pyrave.rfanalysis import (                                   # noqa: E402
+    analysis_frames, binned, compute_sta, find_clusters, plot_z_map, sta_of,
+)
+from pyrave.stim import classify_blocks, select_kind              # noqa: E402
+
+FRAME_MS = 62.5
+
+# The five lags the caption names: 100, 40 and 10 ms before the spike, at
+# spike time, and 50 ms after. In bins of 10.4167 ms those are the integers
+# below, and the real times are what the labels have to say.
+LAGS_4A = (-10, -4, -1, 0, 5)
+
+
+def data_of(recid, which="first", setting=None):
+    setting = rf_report.normalised(dict(setting or SETTING, which=which))
+    export = export_of(recid)
+    data = binned(export, rf_report.select(export, setting["kind"],
+                                           setting["which"],
+                                           setting.get("skip_s", 0.0)),
+                  bin_us=setting["bin_us"]).loud()
+    return export, data, setting
+
+
+def _label(lag, bin_ms) -> str:
+    """What a lag really is in milliseconds, not what was asked for."""
+    return f"{lag * bin_ms:+.0f} ms" if lag else "Spike"
+
+
+def strongest_units(recid, n: int = 2, setting=None) -> list:
+    """The units with the strongest map, which is what a panel shows."""
+    _, data, setting = data_of(recid, "first", setting)
+    sta = sta_of(data, lags=LAGS_4A, correction=setting["correction"])
+    peak = [(float(np.abs(sta.z[row]).max()), name)
+            for row, name in enumerate(sta.units)]
+    peak.sort(reverse=True)
+    return [name for _, name in peak[:n]]
+
+
+# ------------------------------------------------------------- Figure 4A
+
+def panel_4a(recid=1108, units=None, setting=None):
+    """Two receptive fields, one row each, five lags across the columns."""
+    export, data, setting = data_of(recid, "first", setting)
+    bin_ms = float(np.median(data.durations)) / 1000
+    sta = sta_of(data, lags=LAGS_4A, correction=setting["correction"])
+    units = units or strongest_units(recid, 2, setting)
+
+    figure, axes = plt.subplots(len(units), len(LAGS_4A),
+                                figsize=(2.1 * len(LAGS_4A), 2.3 * len(units)),
+                                squeeze=False)
+    found = []
+    for zeile, name in enumerate(units):
+        row = sta.unit(name)
+        peak_lag, _, _ = sta.peak_pixel(row)
+        shadow = float(sta.z[row][:, :, sta.lag_index(-10)].min())
+        found.append({"unit": name, "n_spikes": int(sta.n_spikes[row]),
+                      "peak_z": float(np.abs(sta.z[row]).max()),
+                      "peak_lag": peak_lag,
+                      "peak_ms": peak_lag * bin_ms,
+                      "shadow_z_at_100ms": shadow})
+        for spalte, lag in enumerate(LAGS_4A):
+            achse = axes[zeile, spalte]
+            plot_z_map(sta.map_of(row, lag=lag), threshold=setting["threshold"],
+                       axis=achse, bar=(spalte == len(LAGS_4A) - 1),
+                       title=_label(lag, bin_ms) if zeile == 0 else "")
+            if spalte == 0:
+                achse.set_ylabel("{} spikes".format(
+                    int(sta.n_spikes[row])), fontsize=8)
+    figure.suptitle(f"Figure 4a — RecID-{recid}, first poisson hour, "
+                    f"{bin_ms:.2f} ms bins", fontsize=10)
+    figure.tight_layout()
+    return figure, found
+
+
+# ------------------------------------------------------------- Figure 4E
+
+def panel_4e(recid=1108, units=None, setting=None):
+    """Two cells, their map in the first hour and in the last."""
+    maps, counts, peaks = {}, {}, {}
+    for which in ("first", "last"):
+        export, data, setting = data_of(recid, which, setting)
+        sta = sta_of(data, lags=(setting["lag"],),
+                     correction=setting["correction"])
+        maps[which], counts[which], peaks[which] = sta, {}, {}
+        for row, name in enumerate(sta.units):
+            counts[which][name] = int(sta.n_spikes[row])
+            peaks[which][name] = float(np.abs(sta.z[row]).max())
+
+    both = [name for name in maps["first"].units if name in maps["last"].units]
+    if units is None:
+        # One cell that keeps its field and one that loses most of it, which
+        # is what the caption contrasts.
+        order = sorted(both, key=lambda name: peaks["last"][name]
+                       / max(peaks["first"][name], 1e-9))
+        units = [order[-1], order[0]]
+
+    gap = hours_between(recid)
+    figure, axes = plt.subplots(len(units), 2, squeeze=False,
+                                figsize=(5.6, 2.7 * len(units)))
+    found = []
+    for zeile, name in enumerate(units):
+        for spalte, which in enumerate(("first", "last")):
+            sta = maps[which]
+            plot_z_map(sta.map_of(sta.unit(name), lag=setting["lag"]),
+                       threshold=setting["threshold"], axis=axes[zeile, spalte],
+                       bar=(spalte == 1),
+                       title="{} spikes".format(counts[which][name]))
+            if spalte == 0:
+                axes[zeile, spalte].set_ylabel(name, fontsize=8)
+        found.append({"unit": name,
+                      "spikes_first": counts["first"][name],
+                      "spikes_last": counts["last"][name],
+                      "peak_z_first": peaks["first"][name],
+                      "peak_z_last": peaks["last"][name]})
+    figure.suptitle(f"Figure 4e — RecID-{recid}, {gap:.0f} h of correlated "
+                    f"stimulation between the two windows", fontsize=10)
+    figure.tight_layout()
+    return figure, found
+
+
+def hours_between(recid) -> float:
+    """From the end of the first poisson block to the start of the last."""
+    export = export_of(recid)
+    kinds = [kind for kind in classify_blocks(export)
+             if kind.kind == "poisson"]
+    times = np.asarray(export["time_mcs"][:], dtype=np.int64)
+    ende = float(times[kinds[0].last - 1]) / 1e6
+    anfang = float(times[kinds[-1].first]) / 1e6
+    return (anfang - ende) / 3600
+
+
+# ------------------------------------------------------------ Figure S8A
+
+def thin(counts, keep: int, seed: int = 0):
+    """`keep` of the spikes in `counts`, drawn without replacement.
+
+    The methods describe exactly this: the spikes of one unit are expanded
+    into a list of individual spikes, a fraction f is drawn without
+    replacement, and N_f = floor(f * N) of them are kept. The count that
+    comes out is therefore fixed, not random.
+
+    Thinning each bin with a binomial instead, which is the obvious
+    shortcut, gives a count that scatters around f * N. That is what put
+    171 and 20 spikes into the tiles where the figure says 164 and 16.
+    """
+    counts = np.asarray(counts, dtype=np.int64)
+    total = int(counts.sum())
+    keep = int(min(max(keep, 0), total))
+    if keep == total:
+        return counts.copy()
+    #  one entry per spike, naming the bin it fell in
+    bins = np.repeat(np.arange(len(counts)), counts)
+    taken = np.random.default_rng(seed).choice(bins, size=keep, replace=False)
+    thinned = np.zeros_like(counts)
+    np.add.at(thinned, taken, 1)
+    return thinned
+
+
+def panel_s8a(recid=1033, units=None, shares=(0.01, 0.1, 1.0), setting=None,
+              seed: int = 0):
+    """The same map from a hundredth, a tenth and all of the spikes.
+
+    The colour is the effect size, not z, so that the three tiles can be
+    compared: z grows with the square root of the sample and would make the
+    largest sample look strongest for that reason alone. All six tiles share
+    one scale for the same reason.
+    """
+    export, data, setting = data_of(recid, "", setting)
+    lag = setting["lag"]
+    frames = analysis_frames(data, [lag])
+    counts = np.atleast_2d(data.counts)
+    seconds = float(np.asarray(data.durations)[frames].sum()) / 1e6
+
+    if units is None:
+        units = strongest_units(recid, 2, dict(setting, which=""))
+
+    figure, axes = plt.subplots(len(units), len(shares), squeeze=False,
+                                figsize=(2.2 * len(shares), 2.4 * len(units)))
+    found, bilder = [], []
+    for zeile, name in enumerate(units):
+        row = data.unit(name)
+        train = counts[row, frames].astype(np.int64)
+        total = int(train.sum())
+        for spalte, share in enumerate(shares):
+            thinned = thin(train, int(np.floor(share * total)), seed)
+            piece = compute_sta(data.stim[frames + lag],
+                                thinned[None, :], np.arange(len(frames)),
+                                lags=(0,), correction=setting["correction"])
+            effect = piece.z[0, :, :, 0] / np.sqrt(max(piece.n_effective[0], 1))
+            achse = axes[zeile, spalte]
+            achse.set_xticks([])
+            achse.set_yticks([])
+            n = int(thinned.sum())
+            minutes = n / max(total, 1) * seconds / 60
+            achse.set_title("{} spikes\n(~ {:.1f} min)".format(n, minutes),
+                            fontsize=8)
+            bilder.append((achse, effect))
+            found.append({"unit": name, "share": share, "n_spikes": n,
+                          "minutes": minutes,
+                          "effect_peak": float(np.abs(effect).max()),
+                          "z_peak": float(np.abs(piece.z[0, :, :, 0]).max())})
+        axes[zeile, 0].set_ylabel("{}\n{:.2f} Hz".format(
+            name, total / seconds), fontsize=8)
+
+    #  one scale over all six tiles, which is the point of the effect size
+    grenze = max(float(np.abs(effect).max()) for _, effect in bilder)
+    for achse, effect in bilder:
+        picture = achse.imshow(effect, cmap="RdBu_r", vmin=-grenze,
+                               vmax=grenze, interpolation="nearest")
+    bar = figure.colorbar(picture, ax=axes.ravel().tolist(), fraction=0.03,
+                          pad=0.02)
+    bar.set_label("effect size", fontsize=8)
+    figure.suptitle(f"Supplementary Figure 8a — RecID-{recid}", fontsize=10)
+    return figure, found
+
+
+# ------------------------------------------------------------ Figure S8B
+
+def panel_s8b(recid=1019, unit=None, per_row: int = 8,
+              every_h: float = 2.0, setting=None):
+    """The same unit's field through fourteen hours, one row per coverage.
+
+    RecID-1019 runs 96 poisson blocks of 4.5 min over 14.3 h, alternating
+    between 8 % and 24 % of the LEDs lit while the driver cycles through
+    5.2, 5.5 and 6.0 V. The caption describes two rows of eight segments
+    each, so eight blocks are taken per coverage, spread evenly over the
+    whole recording: each row therefore spans the intensity cycle rather
+    than holding it fixed.
+
+    Colour is the effect size, as in S8A, so that segments built on
+    different numbers of spikes can be compared at all.
+    """
+    export, data, setting = data_of(recid, "", setting)
+    lag = setting["lag"]
+    kinds = {kind.block: kind for kind in classify_blocks(export)}
+    times = np.asarray(export["time_mcs"][:], dtype=np.int64)
+    start = float(times[0])
+
+    if unit is None:
+        unit = strongest_units(recid, 1, dict(setting, which=""))[0]
+
+    # The two coverages the protocol alternates between, read from the
+    # patterns themselves so that this file depends on nothing but pyrave.
+    # The panel is asked for 8 % and 25 %; the measured values are 7.7 % and
+    # 24.1 %, because only whole LEDs can be switched.
+    poisson = [kind for kind in classify_blocks(export)
+               if kind.kind == "poisson"]
+    nominal = {kind.block: min(NOMINAL, key=lambda want:
+                               abs(want - float(kind.coverage)))
+               for kind in poisson}
+    hours = {kind.block: (float(times[kind.first]) - start) / 3.6e9
+             for kind in poisson}
+
+    # One block every two hours, picked as the block closest to each mark,
+    # not every n-th block: the two coverages alternate and their blocks are
+    # not evenly spaced, so counting indices lands on a different hour in
+    # each row and the two rows no longer line up in time.
+    # Exact two hour marks, as the caption says, not the span divided into
+    # equal steps: the recording is 14.3 h long, so dividing it gives marks
+    # at 2.04, 4.08, 6.12 h and lands on a different block than "every two
+    # hours" does.
+    marken = np.arange(per_row) * every_h
+    coverages = sorted(set(nominal.values()))
+
+    # The first row is placed on the marks; every other row takes the block
+    # nearest in time to the one above it. The protocol alternates between
+    # the two coverages, so the partner block is the next one in the
+    # recording and both rows then stand at the same instant. Placing each
+    # row on the marks independently drifts them apart by up to a block,
+    # and the shared hour labels above the columns would be wrong for one
+    # of the two.
+    erste = [kind.block for kind in poisson
+             if nominal[kind.block] == coverages[0]]
+    anker = []
+    for mark in marken:
+        best = min(erste, key=lambda block: abs(hours[block] - mark))
+        if best not in anker:
+            anker.append(best)
+
+    chosen = [(coverages[0], anker)]
+    for coverage in coverages[1:]:
+        here = sorted(kind.block for kind in poisson
+                      if nominal[kind.block] == coverage)
+        genommen = []
+        for block in anker:
+            # the partner is the next block of that coverage, not the
+            # nearest one: nearest can reach backwards past the anchor and
+            # then the two rows no longer stand at the same instant
+            spaeter = [other for other in here if other > block]
+            best = spaeter[0] if spaeter else here[-1]
+            if best not in genommen:
+                genommen.append(best)
+        chosen.append((coverage, genommen))
+
+    selection = select_kind(classify_blocks(export), "poisson")
+    piece = binned(export, selection, bin_us=setting["bin_us"])
+    stamps = np.asarray(piece.times)
+    name_row = piece.unit(unit)
+    counts = np.atleast_2d(piece.counts)
+    frame_of = (np.asarray(piece.frame) if piece.frame is not None else None)
+
+    figure, axes = plt.subplots(len(chosen), per_row, squeeze=False,
+                                figsize=(1.75 * per_row, 2.5 * len(chosen)))
+    found, bilder = [], []
+    for zeile, (coverage, numbers) in enumerate(chosen):
+        for spalte in range(per_row):
+            achse = axes[zeile, spalte]
+            achse.set_xticks([])
+            achse.set_yticks([])
+            if spalte >= len(numbers):
+                achse.set_visible(False)
+                continue
+            kind = kinds[numbers[spalte]]
+            inside = ((stamps >= times[kind.first])
+                      & (stamps < times[min(kind.last, len(times) - 1)]))
+            taken = analysis_frames(piece, [lag])
+            taken = taken[inside[taken]]
+            if len(taken) < 50 or counts[name_row, taken].sum() == 0:
+                achse.set_visible(False)
+                continue
+            sta = compute_sta(piece.stim, counts[[name_row]], taken,
+                              lags=(lag,), correction=setting["correction"],
+                              frame_of=frame_of)
+            effect = sta.z[0, :, :, 0] / np.sqrt(max(sta.n_effective[0], 1))
+            hour = (float(times[kind.first]) - start) / 3.6e9
+            flat = int(np.argmax(np.abs(effect)))
+            found.append({
+                "block": int(kind.block), "hour": hour,
+                "coverage": float(coverage),
+                "coverage_measured": float(kind.coverage),
+                "n_spikes": int(counts[name_row, taken].sum()),
+                "effect_peak": float(np.abs(effect).max()),
+                "peak_pixel": flat,
+                "peak_row": flat // effect.shape[1],
+                "peak_column": flat % effect.shape[1],
+                "z_peak": float(np.abs(sta.z[0, :, :, 0]).max())})
+            bilder.append((achse, effect))
+            achse.set_title("{:.1f} h\n{} Spikes".format(
+                hour, found[-1]["n_spikes"]), fontsize=7)
+        axes[zeile, 0].set_ylabel(f"{100 * coverage:.0f}% coverage",
+                                  fontsize=8)
+
+    #  one scale for every tile, which is the point of the effect size
+    grenze = max(float(np.abs(effect).max()) for _, effect in bilder)
+    for achse, effect in bilder:
+        picture = achse.imshow(effect, cmap="RdBu_r", vmin=-grenze,
+                               vmax=grenze, interpolation="nearest")
+    # Attached to every axis, not to the last column alone: taking the room
+    # out of one column makes that tile smaller than the fifteen next to it,
+    # and in a figure whose whole point is that the tiles are comparable
+    # that is the one thing it must not look like.
+    figure.colorbar(picture, ax=axes.ravel().tolist(), fraction=0.02,
+                    pad=0.015)
+    figure.suptitle(f"Supplementary Figure 8b — RecID-{recid}, {unit}",
+                    fontsize=10)
+    return figure, found
