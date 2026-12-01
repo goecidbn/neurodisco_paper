@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Recordings: they come from the data archive, see data/README.md
+/data/*.nwb
+
+# Figures and tables written by the scripts and notebooks
+/outputs/
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini
