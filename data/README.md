@@ -66,5 +66,8 @@ tools before it are separate:
    writes the synced stimulus and its blocks into the NWB file.
 
 The voltage of the LED driver is not part of the LED log. For a recording
-that ran at several voltages it comes from the table of conditions of that
-recording and is written into the NWB file on export.
+that ran at several voltages it comes from the voltage log of the power
+supply and is written into the NWB file on export.
+
+Before a file is archived it goes through the checks of
+[CHECKS.md](CHECKS.md).
