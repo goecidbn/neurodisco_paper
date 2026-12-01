@@ -39,8 +39,8 @@ def sta_from_nwb(nwb_path, channels=None, dt=0.01, lags=range(-5, 1), window_s=3
     pyrave.rfanalysis.sta. 'fano': several spikes on one picture are one look
     at that picture, not several; the z values then have a standard deviation
     of 1 where there is no receptive field. 'none' counts every spike as an
-    observation of its own, which is what the panel of the preprint (version 1)
-    did; for a unit that fires in bursts its z values come out too large.
+    observation of its own, which is what the panel drawn first did; for a
+    unit that fires in bursts its z values come out too large.
 
     Returns a dict with Channel, Lag, STA, Spike_count, N_effective and
     Stim_duration, one entry per unit and lag.
@@ -160,7 +160,7 @@ rec_id = 875
 selected_channels = ['Channel_37_1', 'Channel_41_2', 'Channel_75_1']
 
 nwb_file       = nwb_of(rec_id)            # the recording as NWB file: data/<name of the recording>.nwb, see data/README.md
-sta_correction = 'fano'                    # 'fano': spikes on the same picture are one observation; 'none': every spike is one, as in the preprint (version 1). See README
+sta_correction = 'fano'                    # 'fano': spikes on the same picture are one observation; 'none': every spike is one, as in the panel drawn first. See README
 z_limit        = 20                        # ends of the colour scale. The maps without correction were shown up to 40
 
 if sta_correction not in ('fano', 'none'):

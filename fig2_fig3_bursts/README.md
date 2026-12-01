@@ -1,8 +1,10 @@
-# Burst latency-rank correlation pipeline
+# Fig. 2 and 3: firing rates, bursts, and burst latency-rank correlation
 **Author: Cyprian Sebastian Adler
 Date: 02.09.2026**
 
-This package detects population bursts in long multichannel spike recordings, summarizes firing rates and burst statistics over the recording, and tests whether neurons preserve their relative first-spike order across bursts. The two notebooks are thin callers: all computation is done by the `burstcorr` package, and the notebooks supply file paths and figure-specific settings.
+This package detects population bursts in long multichannel spike recordings, summarizes firing rates and burst statistics over the recording, and tests whether neurons preserve their relative first-spike order across bursts. The two notebooks are thin callers: all computation is done by the `burstcorr` package, and the notebooks supply the recording and figure-specific settings.
+
+`firing_rate_overview.ipynb` makes the firing-rate overview of Fig. 2, `burst_correlation_pipeline.ipynb` the burst-order figure of Fig. 3. Both read the NWB file of RecID 873 from `data/` at the root of the repository (see `data/README.md`).
 
 ## What the pipeline calculates
 
@@ -25,11 +27,11 @@ The default rank-similarity statistic is Kendall's tau-b. Only neurons active in
 
 | Path | Purpose |
 |---|---|
-| `burst_correlation_pipeline.ipynb` | Burst statistics, burst-order overview figure, and all-to-all similarity matrices (about 5 min on the example data) |
+| `burst_correlation_pipeline.ipynb` | Burst statistics, burst-order overview figure, and all-to-all similarity matrices (about 5 min) |
 | `firing_rate_overview.ipynb` | Firing-rate overview figure, burst statistics over time, and population-MFR table (about 1 min) |
 | `burstcorr/config.py` | Analysis parameters and conditions; the single place to change them |
 | `burstcorr/style.py` | Colors, condition labels, axis labels, and Matplotlib settings shared by all figures |
-| `burstcorr/io.py` | Loading of spike times and stimulus intervals: spike-time HDF5 file and interval CSV, or the NWB file exported by MEA X |
+| `burstcorr/io.py` | Loading of spike times and stimulus intervals: the NWB file of a recording (read by `ndpaper.nwb`), or a spike-time HDF5 file and an interval CSV |
 | `burstcorr/stimuli.py` | Stimulus table, interval selection and slicing, example events |
 | `burstcorr/detection.py` | ISI thresholds, burstlets, population burst mask, quiet-gap merging, burst windows |
 | `burstcorr/burst_stats.py` | Burst statistics per detection interval and per condition |
@@ -39,35 +41,24 @@ The default rank-similarity statistic is Kendall's tau-b. Only neurons active in
 | `burstcorr/pipeline.py` | `analyze_recording` and `compute_burst_statistics` |
 | `burstcorr/plot_*.py` | Figures; they only read precomputed results |
 | `burstcorr/csv_converter.py` | Conversion of stimulation-event CSV files into the interval table format |
-| `example_data/` | Example recording used by both notebooks |
-| `tests/` | Tests (`python -m pytest tests`) |
-| `environment.yml` | Conda environment (Linux, macOS, Windows) |
+| `tests/` | Tests (`python -m pytest` at the root of the repository) |
 | `BURST_MASK_NOTE.md` | Using the burst detection on its own to obtain burst masks |
 
 ## Installation
 
-Requires Python 3.10; the conda environment resolves on Linux, macOS, and Windows. Run from the unpacked package directory:
-
-```bash
-conda env create --file environment.yml
-conda activate burstcorr
-python -m pip install -e .
-jupyter lab
-```
-
-Creating the environment takes a few minutes. All dependencies are open source; no other project-specific package is needed.
+The package is installed with the repository: the environment of the root `README.md` installs `burstcorr` together with `ndpaper`, which finds and reads the NWB file.
 
 ## Input data
 
-Each recording needs two files, or the one NWB file that the MEA X export writes (see [NWB file](#nwb-file-exported-by-mea-x)).
+In this repository both notebooks read one file, the NWB file of the recording (see [NWB file](#nwb-file-exported-by-mea-x)). The package also reads the two files the analysis was first run with, described here because the interval table of the recording is kept as a reference (`reference/fig2_fig3/RecID-873_stimulus_intervals.csv`).
 
 ### Spike-time HDF5 file
 
 The HDF5 root contains one dataset per unit. Each dataset is a one-dimensional array of spike times on the recording's absolute time axis, in seconds. Unit identifiers are the dataset names. Negative spike times are rejected.
 
-The NWB file that the MEA X export writes next to the spike-time file (`python -m meax.export <store.zarr>`) can be used instead: point `SPIKE_H5` at the `.nwb` file. Its units table holds the same spike trains under the same names (`units/unit_name`); it is read with h5py, so no additional package is needed. Spike times exported by MEA X are already corrected for the sample-counter wrap-around.
+The NWB file that the MEA X export writes next to the spike-time file (`python -m meax.export <store.zarr>`) can be used instead: point `SPIKE_SOURCE` at the `.nwb` file. Its units table holds the same spike trains under the same names (`units/unit_name`); it is read with h5py, so no additional package is needed. Spike times exported by MEA X are already corrected for the sample-counter wrap-around.
 
-The example file contains spike times after correction for the 32-bit sample-counter wrap-around of the acquisition export (times that had wrapped to negative values were shifted by 2 × 2^31 samples / 50 kHz = 85 899.346 s). No correction is applied during the analysis.
+The spike-time file of RecID 873 contained spike times after correction for the 32-bit sample-counter wrap-around of the acquisition export (times that had wrapped to negative values were shifted by 2 × 2^31 samples / 50 kHz = 85 899.346 s). No correction is applied during the analysis.
 
 ### Stimulus-interval CSV file
 
@@ -82,17 +73,17 @@ Optional `wid` and `filename` columns are retained. If absent, the pipeline crea
 
 ### NWB file exported by MEA X
 
-The NWB file of a recording (`python -m meax.export <store.zarr>`) holds both inputs once its stimulus has been synced: point `SPIKE_H5` and `STIM_CSV` at the same `.nwb` file. It is read with h5py, so no additional package is needed.
+The NWB file of a recording (`python -m meax.export <store.zarr>`) holds both inputs once its stimulus has been synced: the notebooks point `SPIKE_SOURCE` and `STIM_SOURCE` at the same `.nwb` file. It is read with h5py by `ndpaper.nwb`.
 
 The stimulus intervals come from its table of stimulation blocks (`intervals/stimulus_blocks`), loaded with `burstcorr.io.load_stimulus_table`:
 
 - Each block is one stimulation interval, from the start of its first frame to the end of its last. Its `pattern` is the fraction of lit LEDs stated in the recording name (`coverage_nominal`, e.g. `0.08`), its `voltage` the voltage of the LED driver.
-- The time before, between and after the blocks is filled with spontaneous intervals, from zero to the end of the recording. A stretch longer than `spont_max_s` (300 s by default) is divided into the smallest number of equal parts no longer than that. With this rule the blocks of the example recording give exactly its interval table: 13 spontaneous intervals of 276.9 s in the first hour, so the reference interval stays 0–277 s.
+- The time before, between and after the blocks is filled with spontaneous intervals, from zero to the end of the recording. A stretch longer than `spont_max_s` (300 s by default) is divided into the smallest number of equal parts no longer than that. With this rule the blocks of RecID 873 give exactly its interval table: 13 spontaneous intervals of 276.9 s in the first hour, so the reference interval stays 0–277 s.
 - The voltage of a block is not part of the LED log. For a recording that ran at several voltages it has to be written into the NWB file from the table of conditions of the experiment (`python -m meax.export <file.nwb> --conditions <table.csv>`); the interval CSV described above is such a table. A file whose blocks carry no voltage is rejected with a message that says so.
 
 ## Running the notebooks
 
-Open either notebook from the package root and run all cells. Both use the example data and relative paths; no edits are needed. To analyze another recording, change `STIM_CSV` and `SPIKE_H5` in the input cell; both may point at the NWB file of the recording.
+Open either notebook and run all cells; no edits are needed once the NWB file of RecID 873 is in `data/`. `python make_figures.py fig2_fig3` at the root of the repository runs both and writes the executed notebooks to `outputs/fig2_fig3/`. To analyze another recording, change `RECID` in the input cell.
 
 ### Conditions and parameters
 
@@ -125,14 +116,13 @@ The main analysis estimates ISI thresholds from the last 160 s of each selected 
 
 ## Firing-rate overview notebook
 
-`firing_rate_overview.ipynb` writes to `outputs/firing_rate_overview/`:
+`firing_rate_overview.ipynb` writes to `outputs/fig2_fig3/firing_rate_overview/`:
 
 | File | Contents |
 |---|---|
 | `firing_rate_overview.svg/.png` | Multi-grid figure: space for the experimental design, relative firing-rate heatmap, four burst statistics over 18 h, population rate and rasters around a spontaneous burst and two stimulation onsets |
 | `burst_statistics_over_time.svg/.png` | Seven burst statistics per detection interval over recording time |
 | `pop_mfr_by_condition.csv` | Mean, SD (ddof = 1), and number of detection intervals of `pop_mfr` per condition |
-| `burst_statistics_per_interval.csv`, `relative_firing_rate_matrix.csv`, `relative_firing_rate_units.csv`, `population_rate.csv` | Source data of the plotted values |
 
 Burst statistics come from `burstcorr.pipeline.compute_burst_statistics`, which runs only the burst-detection stage of `analyze_recording` and returns a table identical to `result["burst_statistics_table"]`.
 
@@ -144,7 +134,7 @@ The example times (`SPONT_EXAMPLE_ONSET_S`, `STIM_EXAMPLES`) select the spontane
 
 ## Burst-correlation notebook
 
-`burst_correlation_pipeline.ipynb` runs `analyze_recording` once and writes to `outputs/burst_correlation/`:
+`burst_correlation_pipeline.ipynb` runs `analyze_recording` once and writes to `outputs/fig2_fig3/burst_correlation/`:
 
 | File | Contents |
 |---|---|
@@ -178,11 +168,11 @@ Matrix columns align with `burst_table["burst_column"]`; matrix rows align with 
 ## Tests
 
 ```bash
-python -m pytest tests
+python -m pytest fig2_fig3_bursts/tests
 ```
 
-The tests check the merging rule, the reference selection, rank similarity against SciPy, firing-rate normalization, and the burst statistics of the example recording (about 30 s). The complete analysis of the example recording (several minutes) runs only when `RUN_SLOW_TESTS=1` is set.
+Run from the root of the repository. The tests check the merging rule, the reference selection, rank similarity against SciPy, firing-rate normalization, and, with the NWB file of RecID 873 in `data/`, its interval table and burst statistics (about 30 s). The complete analysis of that recording (several minutes) runs only when `RUN_SLOW_TESTS=1` is set.
 
 ## Troubleshooting (Windows)
 
-If the Jupyter kernel dies without a Python error at the first violin plot (exit code `0xC06D007F`), the kernel was started without activating the conda environment and Windows loaded an incompatible linear-algebra (MKL/OpenMP) DLL. Use the `burstcorr` environment from `environment.yml` (`python -m ipykernel install --user --name burstcorr` and select that kernel), or start the editor from a prompt in which the environment is activated (`conda activate burstcorr`, then `code .` or `jupyter lab`).
+If the Jupyter kernel dies without a Python error at the first violin plot (exit code `0xC06D007F`), the kernel was started without activating the conda environment and Windows loaded an incompatible linear-algebra (MKL/OpenMP) DLL. Use the `neurodisco-paper` environment from `environment.yml` (`python -m ipykernel install --user --name neurodisco-paper` and select that kernel), or start the editor from a prompt in which the environment is activated (`conda activate neurodisco-paper`, then `code .` or `jupyter lab`).

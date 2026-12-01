@@ -1,0 +1,65 @@
+# The recordings behind the data figures, one NWB file each.
+#
+#   recid     number of the recording; it is part of the file name (RecID-<n>)
+#             and is what the figure code finds the file by
+#   figures   what the recording is used for
+#   name      name of the recording; the file is <name>.nwb. Empty where the
+#             name is not entered here yet
+#   sha256    checksum of the archived NWB file. Empty until the files are in
+#             the data archive (see README.md in this folder)
+#
+# `python -m ndpaper.data` lists them and says which are in this folder.
+
+[[recording]]
+recid = 873
+figures = ["Fig. 2", "Fig. 3"]
+name = "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV22_3"
+sha256 = ""
+
+[[recording]]
+recid = 1108
+figures = ["Fig. 4A", "Fig. 4E", "numbers of the receptive fields in the text"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1112
+figures = ["numbers of the receptive fields in the text"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1113
+figures = ["numbers of the receptive fields in the text"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1114
+figures = ["numbers of the receptive fields in the text"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1033
+figures = ["Fig. S8A"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1019
+figures = ["Fig. S8B"]
+name = ""
+sha256 = ""
+
+[[recording]]
+recid = 1216
+figures = ["Fig. 5B", "Fig. 5C", "Fig. 5D"]
+name = "2026-04-25T12-59-23_RecID-1216_45613_Typ4-18h-1N-15p4I-1N_pois008_5p4V-5p6V-5p8V-6V_DIV23_HS277"
+sha256 = ""
+
+[[recording]]
+recid = 875
+figures = ["Fig. 5E", "Fig. 5F"]
+name = "2025-06-30T16-24-58_RecID-875_45580_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV25_2"
+sha256 = ""

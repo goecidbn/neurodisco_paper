@@ -1,6 +1,6 @@
 # Burst detection on its own: burst masks
 
-This note shows how to use the burst detection of the pipeline without the latency-rank analysis. The input has the same structure as the example data: one HDF5 dataset per channel containing absolute spike times in seconds, plus one or more absolute time intervals to analyze.
+This note shows how to use the burst detection of the pipeline without the latency-rank analysis. The input is a spike-time HDF5 file as described in `README.md`: one HDF5 dataset per channel containing absolute spike times in seconds, plus one or more absolute time intervals to analyze.
 
 ## What the detector returns
 
@@ -20,11 +20,9 @@ The same population mask can be used to classify the spikes of every channel (se
 
 ## Minimal workflow for one interval
 
-Run this from the package root after installing the environment and the package.
+Run this after installing the environment of the repository.
 
 ```python
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
@@ -34,16 +32,15 @@ from burstcorr.detection import (
     run_burst_detection_over_intervals,
 )
 from burstcorr.io import load_spike_times
+from ndpaper.data import nwb_of
 
-SPIKE_H5 = Path("example_data") / (
-    "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h-1N-14p4I-2N_"
-    "pois008-025_5p2V-5p5V-6V_DIV22_3_spikesonly.h5"
-)
+# The recording of Fig. 2 and 3. A spike-time HDF5 file is loaded the same way.
+SPIKE_SOURCE = nwb_of(873)
 config = AnalysisConfig()
 dt_s = config.burst_detect_bin_s
 
-# Dataset names are channel/unit IDs; values are absolute spike times in s.
-spikes_by_channel = load_spike_times(SPIKE_H5)
+# Keys are channel/unit IDs; values are absolute spike times in s.
+spikes_by_channel = load_spike_times(SPIKE_SOURCE)
 
 # Replace these with the absolute recording-time limits to analyze.
 interval_start_s = 0.0
