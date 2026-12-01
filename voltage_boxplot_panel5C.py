@@ -9,7 +9,7 @@ import quantities as pq
 from neo import SpikeTrain
 from elephant.spike_train_correlation import spike_time_tiling_coefficient
 import re 
-from nwb_io import load_nwb_to_dict
+from nwb_io import load_nwb_to_dict, load_nwb_stimulus
 
 Experiment = "192blocks"
 
@@ -27,6 +27,7 @@ csv_file           = f'{base}_only-de_correction_log.csv'
 h5_file            = f'{base}_spikesonly.h5'
 nwb_file           = f'{base}.nwb'             # the same units as NWB file, exported by MEA X
 spike_format       = 'h5'                      # 'h5': read h5_file, 'nwb': read nwb_file
+stimulus_format    = 'npz'                     # 'npz': read led_file and the two csv files, 'nwb': read frames and blocks from nwb_file
 led_file           = f'{base}_only-de_corrected.npz'
 handshake_csv_file = f'{base}_grouped-handshake.csv'
 
@@ -200,7 +201,12 @@ if spike_format == 'nwb':
     data_dict = load_nwb_to_dict(os.path.join(data_dir, nwb_file))
 else:
     data_dict = load_h5_to_dict(h5_filename)
-led_data = np.load(led_filename, allow_pickle=True)
+if stimulus_format == 'nwb':
+    # frame times, stimulation blocks (with their voltage) and the frames the
+    # LED log lost, all from the NWB file
+    led_data, handshake_df, index_offset = load_nwb_stimulus(os.path.join(data_dir, nwb_file))
+else:
+    led_data = np.load(led_filename, allow_pickle=True)
 
 data_dict_corrected = fix_spike_times_shift(data_dict)
 
@@ -210,9 +216,13 @@ analysis = UnitProcessor(data_dict_corrected, led_data, config_file=config_file,
 led_timestamps = analysis.led_timestamps
 
 # Load LED timestamp indices and shift offsets from CSV
-csv_correction = pd.read_csv(csv_join, usecols=['original_index', 'index_offset'])
-led_indices   = csv_correction['original_index'].values
-shift_offsets = csv_correction['index_offset'].values * de_length
+if stimulus_format == 'nwb':
+    # one offset per frame, as the correction log has one per line
+    led_indices, shift_offsets = np.arange(len(index_offset)), index_offset * de_length
+else:
+    csv_correction = pd.read_csv(csv_join, usecols=['original_index', 'index_offset'])
+    led_indices   = csv_correction['original_index'].values
+    shift_offsets = csv_correction['index_offset'].values * de_length
 
 # Full shift array aligned with led_timestamps
 full_shift_array = np.zeros(len(led_timestamps))
@@ -252,7 +262,8 @@ condition_map = {
 onset_values_dict = {key: [] for key in condition_map.values()}
 
 # Load onset_values from grouped_handshakes (single read)
-handshake_df = pd.read_csv(handshake_join, usecols=['first_pattern_index', 'voltage', 'pattern', 'percentage'])
+if stimulus_format != 'nwb':   # else read from the NWB file above
+    handshake_df = pd.read_csv(handshake_join, usecols=['first_pattern_index', 'voltage', 'pattern', 'percentage'])
 for onset, voltage, duration, pct in zip(
     handshake_df['first_pattern_index'].values,
     handshake_df['voltage'].values,
