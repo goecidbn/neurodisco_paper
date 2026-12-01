@@ -22,9 +22,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from paper_numbers import NOMINAL, SETTING, export_of             # noqa: E402
-
-import rf_report                                                  # noqa: E402
+from paper_numbers import (                                       # noqa: E402
+    NOMINAL, SETTING, export_of, normalised, select,
+)
 from pyrave.rfanalysis import (                                   # noqa: E402
     analysis_frames, binned, compute_sta, find_clusters, plot_z_map, sta_of,
 )
@@ -39,9 +39,9 @@ LAGS_4A = (-10, -4, -1, 0, 5)
 
 
 def data_of(recid, which="first", setting=None):
-    setting = rf_report.normalised(dict(setting or SETTING, which=which))
+    setting = normalised(dict(setting or SETTING, which=which))
     export = export_of(recid)
-    data = binned(export, rf_report.select(export, setting["kind"],
+    data = binned(export, select(export, setting["kind"],
                                            setting["which"],
                                            setting.get("skip_s", 0.0)),
                   bin_us=setting["bin_us"]).loud()

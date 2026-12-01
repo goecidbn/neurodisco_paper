@@ -5,15 +5,11 @@ general purpose: it exists so that each sentence of the manuscript can be
 traced to one call, and so that a changed setting shows up in every number at
 once.
 
-The recordings are read from the exports pyrave synced (`synced/`, or
-PYRAVE_SYNCED), or from the NWB files MEA X exports once PYRAVE_NWB names the
-folder that holds them:
-
-    PYRAVE_NWB=/data/nwb jupyter lab paper/Methods_Paper.ipynb
-
-An NWB file that was written from the same sync holds the same frames and the
-same spike trains as the export (tests/test_nwb_export.py), so every number
-and every panel here comes out the same from either.
+The recordings are read from their NWB files in `data/` (data/README.md
+says where they come from; NEURODISCO_DATA names another folder). The
+analysis itself, the spike triggered average and what is measured on it, is
+not part of this repository: it is the package pyrave, installed with the
+environment.
 
 The paper runs on the **whole** block, transient included, because that is how
 the reported numbers were measured. The light sensitivity project next door
@@ -25,33 +21,21 @@ cuts the transient; the two must not be mixed.
 """
 
 import functools
-import os
-import re
-import sys
+import logging
 
 import numpy as np
 import pandas as pd
 
-# The repository this file sits in, so the notebook runs from a clone and
-# not only from one machine. `synced` holds the exports the analysis reads;
-# PYRAVE_SYNCED points somewhere else when they live outside the clone.
-HERE = os.path.dirname(os.path.abspath(__file__))
-PYRAVE = os.path.dirname(HERE)
-SYNCED = os.environ.get("PYRAVE_SYNCED", os.path.join(PYRAVE, "synced"))
-# The same recordings as NWB files, as MEA X exports them with the stimulus
-# in them. With PYRAVE_NWB set to the folder that holds them, every number
-# and every panel is measured from those files and no export is opened.
-NWB = os.environ.get("PYRAVE_NWB", "")
-for folder in (HERE, PYRAVE, os.path.join(PYRAVE, "scripts")):
-    if folder not in sys.path:
-        sys.path.insert(0, folder)
-
-import rf_report                                                  # noqa: E402
-from pyrave.rfanalysis import (                                   # noqa: E402
+from ndpaper.data import nwb_of
+from pyrave.rfanalysis import (
     analysis_frames, binned, compute_sta, find_clusters, frames_of, sta_of,
 )
-from pyrave.stim import classify_blocks, select_kind              # noqa: E402
-from pyrave.syncing import read_export                            # noqa: E402
+from pyrave.stim import (
+    classify_blocks, select_all, select_kind, skip_start,
+)
+from pyrave.syncing import read_export
+
+log = logging.getLogger("paper_numbers")
 
 US_PER_S = 1e6
 FRAME_US = 62500
@@ -78,8 +62,8 @@ SETTING = {
     "kind": "poisson", "which": "first", "skip_s": 0.0,
     "skip_each_block": True, "lag": -1, "lags": (-10, 5),
     # No permutation test runs in this notebook: every count below is a
-    # count against the threshold. The key is kept because rf_report wants
-    # a complete setting, and it is never used.
+    # count against the threshold. The key is kept so that the setting is
+    # complete, and it is never used.
     "threshold": 3.0, "min_extent": 3, "permutations": 0,
     "min_spikes": 10, "segment_s": 60.0, "n_boot": 0, "alpha": 0.05,
     "correction": "fano", "connectivity": 8, "method": "fdr",
@@ -87,21 +71,41 @@ SETTING = {
 }
 
 
-def nwb_of(recid, folder=None) -> str:
-    """The NWB file of a recording in a folder, found by its RecID.
+def normalised(setting: dict) -> dict:
+    """The setting in the shape the analysis wants it."""
+    which = setting.get("which")
+    if which is None or (isinstance(which, str) and not which.strip()):
+        which = None
+    elif which not in ("first", "last"):
+        if isinstance(which, str):
+            which = [int(part) for part in which.replace(",", " ").split()]
+        else:
+            which = [int(number) for number in which] or None
+    return {**setting,
+            "lags": tuple(setting.get("lags", (-2, 2))),
+            "bin_us": setting.get("bin_us") or None,
+            "which": which}
 
-    MEA X names the file after the recording, so the RecID is in the name
-    and nothing else of the name has to be known.
+
+def select(export, kind: str, which=None, skip_s: float = 0.0,
+           each_block: bool = True):
+    """The frames of the blocks that showed what kind names.
+
+    skip_s drops the adaptation at the start, of every block or of the
+    recording.
     """
-    folder = folder or NWB
-    named = re.compile(rf"RecID[-_]?{int(recid)}(?!\d)", flags=re.IGNORECASE)
-    found = sorted(name for name in os.listdir(folder)
-                   if name.lower().endswith(".nwb") and named.search(name))
-    if len(found) != 1:
-        raise FileNotFoundError(
-            f"RecID {recid}: expected one NWB file in {folder}, found "
-            f"{found if found else 'none'}")
-    return os.path.join(folder, found[0])
+    if kind == "all":
+        selection = select_all(export)
+    else:
+        selection = select_kind(classify_blocks(export), kind, which)
+        if not selection.n_frames:
+            raise ValueError(f"No {kind} block in this recording")
+
+    selection = skip_start(selection, export, skip_s, each_range=each_block)
+    if not selection.n_frames:
+        raise ValueError(f"Nothing is left after dropping {skip_s:g} s")
+    log.info(f"using {selection}")
+    return selection
 
 
 @functools.lru_cache(maxsize=8)
@@ -113,11 +117,8 @@ def _from_nwb(path: str):
 
 
 def export_of(recid):
-    """The recording an analysis reads: its NWB file where PYRAVE_NWB names
-    a folder of them, the export pyrave synced otherwise."""
-    if NWB:
-        return _from_nwb(nwb_of(recid))
-    return read_export(os.path.join(SYNCED, f"RecID-{recid}.zarr"))
+    """The recording an analysis reads, from its NWB file in data/."""
+    return _from_nwb(str(nwb_of(recid)))
 
 
 def binning_facts(recid=1108) -> dict:
@@ -143,9 +144,9 @@ def calibration(recid, setting=None, n_rotations: int = 8,
     be standard normal. A spread above one means the map claims more
     certainty than the data carry.
     """
-    setting = rf_report.normalised(dict(setting or SETTING))
+    setting = normalised(dict(setting or SETTING))
     export = export_of(recid)
-    data = binned(export, rf_report.select(export, setting["kind"],
+    data = binned(export, select(export, setting["kind"],
                                            setting["which"],
                                            setting["skip_s"]),
                   bin_us=setting["bin_us"]).loud()
@@ -223,9 +224,9 @@ def fields_and_clusters(recid, setting=None) -> dict:
     map could have arisen by chance, which is not what any of these
     sentences claims: they count how many units show a thing.
     """
-    setting = rf_report.normalised(dict(setting or SETTING))
+    setting = normalised(dict(setting or SETTING))
     export = export_of(recid)
-    data = binned(export, rf_report.select(export, setting["kind"],
+    data = binned(export, select(export, setting["kind"],
                                            setting["which"],
                                            setting["skip_s"],
                                            setting.get("skip_each_block",
@@ -312,12 +313,12 @@ def stability(recid, setting=None) -> pd.DataFrame:
     pixels above the threshold; stationary means the strongest pixel is
     literally the same one, not within a tolerance.
     """
-    setting = rf_report.normalised(dict(setting or SETTING))
+    setting = normalised(dict(setting or SETTING))
     export = export_of(recid)
     seen = {}
     for which in ("first", "last"):
         here = dict(setting, which=which)
-        data = binned(export, rf_report.select(export, here["kind"],
+        data = binned(export, select(export, here["kind"],
                                                here["which"],
                                                here["skip_s"]),
                       bin_us=here["bin_us"]).loud()
@@ -386,9 +387,9 @@ def spikes_to_localise(recid, setting=None,
     This is the measurement behind "fewer than 50 spikes, little over a
     minute" and "three quarters reached that point within 150 spikes".
     """
-    setting = rf_report.normalised(dict(setting or SETTING))
+    setting = normalised(dict(setting or SETTING))
     export = export_of(recid)
-    data = binned(export, rf_report.select(export, setting["kind"],
+    data = binned(export, select(export, setting["kind"],
                                            setting["which"],
                                            setting["skip_s"]),
                   bin_us=setting["bin_us"]).loud()
