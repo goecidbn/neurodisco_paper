@@ -1,11 +1,11 @@
 """Tests of the burstcorr package.
 
-Fast tests use small synthetic data. Tests marked with the example data
-(about 30 s) are skipped when the files are missing. The complete
-latency-rank analysis takes several minutes and runs only when the
-environment variable ``RUN_SLOW_TESTS=1`` is set.
+Fast tests use small synthetic data. Tests of the recording of the paper
+(RecID 873, about 30 s) are skipped when its NWB file is not in ``data/``.
+The complete latency-rank analysis takes several minutes and runs only when
+the environment variable ``RUN_SLOW_TESTS=1`` is set.
 
-Run from the package root with ``python -m pytest tests``.
+Run from the root of the repository with ``python -m pytest``.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.stats import kendalltau, spearmanr
+
+from ndpaper.data import REPOSITORY, nwb_of
 
 from burstcorr.burst_stats import summarize_pop_mfr_by_condition
 from burstcorr.config import CONDITION_ORDER, AnalysisConfig
@@ -46,16 +48,16 @@ from burstcorr.stimuli import (
     stimulation_example,
 )
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE_CSV = PACKAGE_ROOT / "example_data" / (
-    "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h_stimtimes_voltage_combination.csv"
+#: The interval table the analysis of the paper was run with. It is kept as a
+#: reference: the stimulation blocks of the NWB file have to give the same.
+EXAMPLE_CSV = REPOSITORY / "reference" / "fig2_fig3" / "RecID-873_stimulus_intervals.csv"
+try:
+    EXAMPLE_NWB = nwb_of(873)
+except FileNotFoundError:
+    EXAMPLE_NWB = None
+needs_example = pytest.mark.skipif(
+    EXAMPLE_NWB is None, reason="the NWB file of RecID 873 is not in data/"
 )
-EXAMPLE_H5 = PACKAGE_ROOT / "example_data" / (
-    "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h-1N-14p4I-2N_"
-    "pois008-025_5p2V-5p5V-6V_DIV22_3_spikesonly.h5"
-)
-HAS_EXAMPLE = EXAMPLE_CSV.is_file() and EXAMPLE_H5.is_file()
-needs_example = pytest.mark.skipif(not HAS_EXAMPLE, reason="example data not available")
 
 
 def _stimulus_table() -> pd.DataFrame:
@@ -326,8 +328,8 @@ def test_overview_figure_builds_from_synthetic_data():
 def test_example_data_burst_statistics():
     from burstcorr.pipeline import compute_burst_statistics
 
-    stim_times = pd.read_csv(EXAMPLE_CSV)
-    spikes = load_spike_times(EXAMPLE_H5)
+    stim_times = load_stimulus_table(EXAMPLE_NWB)
+    spikes = load_spike_times(EXAMPLE_NWB)
     statistics = compute_burst_statistics(stim_times, spikes)
     assert len(statistics) == 236
     assert int(statistics["n_bursts"].sum()) == 3334
@@ -351,8 +353,8 @@ def test_example_data_burst_statistics():
 def test_example_data_full_analysis():
     from burstcorr.pipeline import analyze_recording, compute_burst_statistics
 
-    stim_times = pd.read_csv(EXAMPLE_CSV)
-    spikes = load_spike_times(EXAMPLE_H5)
+    stim_times = load_stimulus_table(EXAMPLE_NWB)
+    spikes = load_spike_times(EXAMPLE_NWB)
     result = analyze_recording(stim_times, spikes)
     assert len(result["burst_table"]) == 3334
     assert int(result["burst_table"]["is_reference"].sum()) == 18
@@ -465,7 +467,6 @@ def test_stimulus_table_csv_is_returned_as_stored(tmp_path):
     pd.testing.assert_frame_equal(load_stimulus_table(csv), stored)
 
 
-@needs_example
 def test_blocks_of_the_example_recording_give_its_interval_table():
     """The interval table of the example follows from its stimulation
     blocks alone, which is what an NWB file holds."""
@@ -485,3 +486,16 @@ def test_blocks_of_the_example_recording_give_its_interval_table():
     assert len(rebuilt) == len(expected) == 236
     for column in ("start", "end", "voltage", "pattern", "is_spont", "pattern_val", "wid"):
         pd.testing.assert_series_equal(rebuilt[column], expected[column], check_dtype=False)
+
+
+@needs_example
+def test_nwb_file_of_the_example_recording_gives_its_interval_table():
+    """The NWB file of the recording gives the interval table the analysis
+    of the paper was run with."""
+    expected = prepare_stimulus_table(pd.read_csv(EXAMPLE_CSV))
+    from_nwb = prepare_stimulus_table(load_stimulus_table(EXAMPLE_NWB))
+    assert len(from_nwb) == len(expected) == 236
+    for column in ("voltage", "pattern", "is_spont", "pattern_val", "wid"):
+        pd.testing.assert_series_equal(from_nwb[column], expected[column], check_dtype=False)
+    for column in ("start", "end"):
+        np.testing.assert_allclose(from_nwb[column], expected[column], rtol=0, atol=1e-3)

@@ -9,56 +9,14 @@ import h5py
 import numpy as np
 import pandas as pd
 
-NWB_SUFFIX = ".nwb"
+from ndpaper import nwb
 
-#: Path of the table of stimulation blocks in an NWB file exported by MEA X.
-NWB_STIMULUS_BLOCKS = "intervals/stimulus_blocks"
+NWB_SUFFIX = ".nwb"
 
 #: Longest spontaneous interval (s). Longer stretches without stimulation are
 #: divided into equal parts no longer than this, as in the interval table of
 #: the example recording.
 SPONT_MAX_S = 300.0
-
-
-def _text(value) -> str:
-    """Return a string read from an HDF5 file, which arrives as bytes."""
-    return value.decode("utf-8") if isinstance(value, bytes) else str(value)
-
-
-def _read_nwb_units(handle: h5py.File, path: str | Path) -> dict[str, np.ndarray]:
-    """Read the units table of an NWB file.
-
-    An NWB file is an HDF5 file with a fixed layout, so it is read with h5py
-    and needs no further package. The spike times of all units are stored in
-    one array (``units/spike_times``); ``units/spike_times_index`` holds the
-    position at which the spike train of each unit ends. Units are named by
-    ``units/unit_name`` (written by the MEA X export as
-    ``Channel_<electrode>_<cluster>``), by ``units/channel`` and
-    ``units/cluster`` if there is no such column, and by ``units/id``
-    otherwise.
-    """
-    if "units" not in handle or "spike_times" not in handle["units"]:
-        raise ValueError(f"{path} contains no units table with spike times.")
-    units = handle["units"]
-    times = np.asarray(units["spike_times"][()], dtype=float).reshape(-1)
-    ends = np.asarray(units["spike_times_index"][()], dtype=np.int64)
-    starts = np.concatenate([[0], ends[:-1]])
-
-    if "unit_name" in units:
-        names = [_text(name) for name in units["unit_name"][()]]
-    elif "channel" in units and "cluster" in units:
-        names = [
-            f"Channel_{int(channel)}_{int(cluster)}"
-            for channel, cluster in zip(units["channel"][()], units["cluster"][()])
-        ]
-    else:
-        names = [f"unit_{int(unit_id)}" for unit_id in units["id"][()]]
-    if len(set(names)) != len(names):
-        raise ValueError(f"Unit names in {path} are not unique.")
-
-    return {
-        name: times[start:end] for name, start, end in zip(names, starts, ends)
-    }
 
 
 def load_spike_times(path: str | Path) -> dict[str, np.ndarray]:
@@ -68,8 +26,9 @@ def load_spike_times(path: str | Path) -> dict[str, np.ndarray]:
 
     - An HDF5 file with one dataset per unit (``*_spikesonly.h5``). Dataset
       names are used as unit identifiers.
-    - The NWB file written by the MEA X export next to it (``*.nwb``), whose
-      units table holds the same spike trains under the same names.
+    - The NWB file of the recording (``*.nwb``), whose units table holds the
+      same spike trains under the same names; it is read by
+      :func:`ndpaper.nwb.read_units`.
 
     Args:
         path: HDF5 file whose root contains one one-dimensional dataset per
@@ -84,10 +43,10 @@ def load_spike_times(path: str | Path) -> dict[str, np.ndarray]:
         ValueError: If a unit contains negative spike times, which indicates
             uncorrected timestamp wrap-around in the export.
     """
-    with h5py.File(path, "r") as handle:
-        if str(path).lower().endswith(NWB_SUFFIX):
-            stored = _read_nwb_units(handle, path)
-        else:
+    if str(path).lower().endswith(NWB_SUFFIX):
+        stored = nwb.read_units(path)
+    else:
+        with h5py.File(path, "r") as handle:
             stored = {unit: handle[unit][()] for unit in handle}
 
     spikes: dict[str, np.ndarray] = {}
@@ -101,51 +60,26 @@ def load_spike_times(path: str | Path) -> dict[str, np.ndarray]:
     return spikes
 
 
-def _read_nwb_stimulus_blocks(handle: h5py.File, path: str | Path) -> pd.DataFrame:
+def _read_nwb_stimulus_blocks(path: str | Path) -> pd.DataFrame:
     """Read the table of stimulation blocks of an NWB file.
 
-    The MEA X export writes one row per stimulation block to
-    ``intervals/stimulus_blocks``: ``start_time`` and ``stop_time`` in
+    The file holds one row per stimulation block
+    (:func:`ndpaper.nwb.read_blocks`): ``start_time`` and ``stop_time`` in
     seconds on the clock of the spike times, the ``voltage`` of the LED
     driver, and the fraction of lit LEDs as measured (``coverage``) and as
     stated in the recording name (``coverage_nominal``).
     """
-    if NWB_STIMULUS_BLOCKS not in handle:
-        raise ValueError(
-            f"{path} contains no stimulation blocks ({NWB_STIMULUS_BLOCKS}). "
-            "They are written with the synced stimulus: python -m meax.export "
-            "<file.nwb> --stimulus <RecID-n.npz>"
-        )
-    group = handle[NWB_STIMULUS_BLOCKS]
-    count = group["start_time"].shape[0]
-
-    def column(name, default):
-        if name not in group:
-            return np.full(count, default)
-        values = group[name][()]
-        if values.dtype == object:
-            return np.array([_text(value) for value in values], dtype=object)
-        return values
-
+    blocks = nwb.read_blocks(path)
     return pd.DataFrame({
-        "start": np.asarray(group["start_time"][()], dtype=float),
-        "end": np.asarray(group["stop_time"][()], dtype=float),
-        "voltage": np.asarray(column("voltage", np.nan), dtype=float),
-        "coverage": np.asarray(column("coverage", np.nan), dtype=float),
-        "coverage_nominal": np.asarray(column("coverage_nominal", np.nan), dtype=float),
-        "block": np.asarray(column("block", -1), dtype=int),
-        "sequence": np.asarray(column("sequence", -1), dtype=int),
-        "kind": column("kind", ""),
+        "start": blocks["start_time"].astype(float),
+        "end": blocks["stop_time"].astype(float),
+        "voltage": blocks["voltage"].astype(float),
+        "coverage": blocks["coverage"].astype(float),
+        "coverage_nominal": blocks["coverage_nominal"].astype(float),
+        "block": blocks["block"].astype(int),
+        "sequence": blocks["sequence"].astype(int),
+        "kind": blocks["kind"],
     })
-
-
-def _recording_end(handle: h5py.File) -> float | None:
-    """Return the end of the recording stored with the units, if any."""
-    if "units" in handle and "obs_intervals" in handle["units"]:
-        observed = np.asarray(handle["units"]["obs_intervals"][()], dtype=float)
-        if observed.size:
-            return float(observed.max())
-    return None
 
 
 def _spontaneous_parts(start: float, end: float, max_s: float | None) -> list[tuple[float, float]]:
@@ -256,7 +190,7 @@ def load_stimulus_table(
     - A CSV file with one row per interval (``start``, ``end``, ``pattern``,
       ``voltage``). It is returned as stored; the remaining arguments are
       not used.
-    - The NWB file written by the MEA X export (``*.nwb``). Its stimulation
+    - The NWB file of the recording (``*.nwb``). Its stimulation
       blocks become the stimulation intervals and the time around them the
       spontaneous intervals, see :func:`stimulus_table_from_blocks`.
 
@@ -277,10 +211,9 @@ def load_stimulus_table(
     if not str(path).lower().endswith(NWB_SUFFIX):
         return pd.read_csv(path)
 
-    with h5py.File(path, "r") as handle:
-        blocks = _read_nwb_stimulus_blocks(handle, path)
-        if recording_end_s is None:
-            recording_end_s = _recording_end(handle)
+    blocks = _read_nwb_stimulus_blocks(path)
+    if recording_end_s is None:
+        recording_end_s = nwb.recording_end(path)
     if recording_end_s is None:
         raise ValueError(
             f"{path} does not state the end of the recording; pass recording_end_s."
