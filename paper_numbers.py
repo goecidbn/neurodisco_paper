@@ -5,6 +5,16 @@ general purpose: it exists so that each sentence of the manuscript can be
 traced to one call, and so that a changed setting shows up in every number at
 once.
 
+The recordings are read from the exports pyrave synced (`synced/`, or
+PYRAVE_SYNCED), or from the NWB files MEA X exports once PYRAVE_NWB names the
+folder that holds them:
+
+    PYRAVE_NWB=/data/nwb jupyter lab paper/Methods_Paper.ipynb
+
+An NWB file that was written from the same sync holds the same frames and the
+same spike trains as the export (tests/test_nwb_export.py), so every number
+and every panel here comes out the same from either.
+
 The paper runs on the **whole** block, transient included, because that is how
 the reported numbers were measured. The light sensitivity project next door
 cuts the transient; the two must not be mixed.
@@ -14,7 +24,9 @@ cuts the transient; the two must not be mixed.
     found = fields_and_clusters(1108, SETTING)
 """
 
+import functools
 import os
+import re
 import sys
 
 import numpy as np
@@ -26,6 +38,10 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYRAVE = os.path.dirname(HERE)
 SYNCED = os.environ.get("PYRAVE_SYNCED", os.path.join(PYRAVE, "synced"))
+# The same recordings as NWB files, as MEA X exports them with the stimulus
+# in them. With PYRAVE_NWB set to the folder that holds them, every number
+# and every panel is measured from those files and no export is opened.
+NWB = os.environ.get("PYRAVE_NWB", "")
 for folder in (HERE, PYRAVE, os.path.join(PYRAVE, "scripts")):
     if folder not in sys.path:
         sys.path.insert(0, folder)
@@ -71,7 +87,36 @@ SETTING = {
 }
 
 
+def nwb_of(recid, folder=None) -> str:
+    """The NWB file of a recording in a folder, found by its RecID.
+
+    MEA X names the file after the recording, so the RecID is in the name
+    and nothing else of the name has to be known.
+    """
+    folder = folder or NWB
+    named = re.compile(rf"RecID[-_]?{int(recid)}(?!\d)", flags=re.IGNORECASE)
+    found = sorted(name for name in os.listdir(folder)
+                   if name.lower().endswith(".nwb") and named.search(name))
+    if len(found) != 1:
+        raise FileNotFoundError(
+            f"RecID {recid}: expected one NWB file in {folder}, found "
+            f"{found if found else 'none'}")
+    return os.path.join(folder, found[0])
+
+
+@functools.lru_cache(maxsize=8)
+def _from_nwb(path: str):
+    # An NWB file is read into memory as a whole, and a panel asks for its
+    # recording several times over. What comes back cannot be written to,
+    # so handing out the same one again is safe.
+    return read_export(path)
+
+
 def export_of(recid):
+    """The recording an analysis reads: its NWB file where PYRAVE_NWB names
+    a folder of them, the export pyrave synced otherwise."""
+    if NWB:
+        return _from_nwb(nwb_of(recid))
     return read_export(os.path.join(SYNCED, f"RecID-{recid}.zarr"))
 
 
