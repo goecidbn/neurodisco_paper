@@ -29,7 +29,7 @@ The default rank-similarity statistic is Kendall's tau-b. Only neurons active in
 | `firing_rate_overview.ipynb` | Firing-rate overview figure, burst statistics over time, and population-MFR table (about 1 min) |
 | `burstcorr/config.py` | Analysis parameters and conditions; the single place to change them |
 | `burstcorr/style.py` | Colors, condition labels, axis labels, and Matplotlib settings shared by all figures |
-| `burstcorr/io.py` | Loading of spike-time HDF5 files |
+| `burstcorr/io.py` | Loading of spike-time HDF5 files and of NWB files exported by MEA X |
 | `burstcorr/stimuli.py` | Stimulus table, interval selection and slicing, example events |
 | `burstcorr/detection.py` | ISI thresholds, burstlets, population burst mask, quiet-gap merging, burst windows |
 | `burstcorr/burst_stats.py` | Burst statistics per detection interval and per condition |
@@ -64,6 +64,8 @@ Each recording needs two files.
 ### Spike-time HDF5 file
 
 The HDF5 root contains one dataset per unit. Each dataset is a one-dimensional array of spike times on the recording's absolute time axis, in seconds. Unit identifiers are the dataset names. Negative spike times are rejected.
+
+The NWB file that the MEA X export writes next to the spike-time file (`python -m meax.export <store.zarr>`) can be used instead: point `SPIKE_H5` at the `.nwb` file. Its units table holds the same spike trains under the same names (`units/unit_name`); it is read with h5py, so no additional package is needed. Spike times exported by MEA X are already corrected for the sample-counter wrap-around.
 
 The example file contains spike times after correction for the 32-bit sample-counter wrap-around of the acquisition export (times that had wrapped to negative values were shifted by 2 × 2^31 samples / 50 kHz = 85 899.346 s). No correction is applied during the analysis.
 

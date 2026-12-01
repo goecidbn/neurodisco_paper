@@ -88,6 +88,58 @@ def test_load_spike_times_rejects_negative_times(tmp_path):
         load_spike_times(bad)
 
 
+def _write_nwb_units(path, trains, names=True):
+    """Write the units table of an NWB file the way pynwb lays it out: all
+    spike times in one array and the end of each unit's train."""
+    with h5py.File(path, "w") as handle:
+        units = handle.create_group("units")
+        units["spike_times"] = np.concatenate(list(trains.values()))
+        units["spike_times_index"] = np.cumsum(
+            [len(times) for times in trains.values()]
+        ).astype(np.uint16)
+        units["id"] = np.arange(len(trains))
+        if names:
+            units.create_dataset(
+                "unit_name", data=list(trains), dtype=h5py.string_dtype()
+            )
+
+
+def test_load_spike_times_reads_nwb_like_the_spike_h5(tmp_path):
+    trains = {
+        "Channel_12_2": np.array([0.5, 1.0, 64796.8]),
+        "Channel_14_1": np.array([2.25]),
+        "Channel_22_1": np.array([0.1, 0.2]),
+    }
+    spike_h5, nwb = tmp_path / "rec_spikesonly.h5", tmp_path / "rec.nwb"
+    with h5py.File(spike_h5, "w") as handle:
+        for unit, times in trains.items():
+            handle[unit] = times
+    _write_nwb_units(nwb, trains)
+
+    from_h5, from_nwb = load_spike_times(spike_h5), load_spike_times(nwb)
+    assert list(from_nwb) == list(from_h5) == list(trains)
+    for unit in trains:
+        np.testing.assert_array_equal(from_nwb[unit], from_h5[unit])
+        assert from_nwb[unit].dtype == float
+
+
+def test_load_spike_times_nwb_without_names_and_with_negative_times(tmp_path):
+    unnamed = tmp_path / "unnamed.nwb"
+    _write_nwb_units(unnamed, {"a": np.array([1.0]), "b": np.array([2.0, 3.0])}, names=False)
+    assert list(load_spike_times(unnamed)) == ["unit_0", "unit_1"]
+
+    wrapped = tmp_path / "wrapped.nwb"
+    _write_nwb_units(wrapped, {"Channel_12_2": np.array([0.5, -1.0])})
+    with pytest.raises(ValueError, match="negative"):
+        load_spike_times(wrapped)
+
+    empty = tmp_path / "empty.nwb"
+    with h5py.File(empty, "w") as handle:
+        handle.create_group("general")
+    with pytest.raises(ValueError, match="no units table"):
+        load_spike_times(empty)
+
+
 # --------------------------------------------------------------- detection
 def test_quiet_gap_merge_threshold():
     mask = np.array([1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], dtype=bool)
