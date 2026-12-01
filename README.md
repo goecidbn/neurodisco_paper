@@ -13,3 +13,5 @@ Rasterplot_RecID-875_MEA45580-18h_patternA-Channel_37_1_Channel_41_2_Channel_75_
 Note that this code is based on first experiments with 4 identical stimulus repetitions instead of 24.
 
 sta_panel5F.py: replicates Figure 5F (with RecID **875**)
+
+nwb_io.py: reads the spike times from the NWB file that MEA X exports next to the spike-file (`python -m meax.export <store.zarr>` writes `<base>_spikesonly.h5` and `<base>.nwb` with the same units). The panel scripts 5B-5E read the .h5 by default; set `spike_format = 'nwb'` at the top of a script to read `<base>.nwb` from the data folder instead. The LED timestamps and the correction/handshake .csv files are read as before. Checked for both recordings: the spike times are identical from both files, and Figure 5B comes out byte-identical.

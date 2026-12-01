@@ -6,6 +6,7 @@ import numpy as np
 import os 
 import matplotlib.gridspec as gridspec
 import re
+from nwb_io import load_nwb_to_dict
 
 de_length = 0.0625 #s
 Experiment = "18h"
@@ -21,6 +22,8 @@ data_dir = r"E:\DataAnalysis\file_code_sharing_figure5\data"
 
 csv_file           = f'{base}_only-de_correction_log.csv'
 h5_file            = f'{base}_spikesonly.h5'
+nwb_file           = f'{base}.nwb'             # the same units as NWB file, exported by MEA X
+spike_format       = 'h5'                      # 'h5': read h5_file, 'nwb': read nwb_file
 led_file           = f'{base}_only-de_corrected.npz'
 handshake_csv_file = f'{base}_grouped-handshake.csv'
 
@@ -254,7 +257,10 @@ config_file = os.path.join(data_dir, 'config.toml')
 csv_join = os.path.join(data_dir, csv_file)
 handshake_join = os.path.join(data_dir, handshake_csv_file)
 
-data_dict = load_h5_to_dict(h5_filename)
+if spike_format == 'nwb':
+    data_dict = load_nwb_to_dict(os.path.join(data_dir, nwb_file))
+else:
+    data_dict = load_h5_to_dict(h5_filename)
 led_data = np.load(led_filename, allow_pickle=True)
 
 data_dict_corrected = fix_spike_times_shift(data_dict)
