@@ -30,5 +30,5 @@ dependencies:
       - elephant==1.1.1
       - neo==0.14.2
       - quantities==0.16.2
-      - pyrave @ git+https://github.com/goecidbn/pyrave.git@nwb-reader
+      - pyrave @ git+https://github.com/goecidbn/pyrave.git@v1.0.0
       - -e .

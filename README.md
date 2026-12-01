@@ -51,9 +51,11 @@ python -m pip install -e .
 ```
 
 Both install the pinned versions of the packages the figures use, pyrave
-(the receptive field analysis, from its own repository), and this repository
-itself: the package `ndpaper`, which finds and reads the NWB files, and
-`burstcorr`, the burst analysis of Fig. 2 and 3.
+1.0.0 (the receptive field analysis, from its own repository), and this
+repository itself: the package `ndpaper`, which finds and reads the NWB
+files, and `burstcorr`, the burst analysis of Fig. 2 and 3. As long as the
+pyrave repository is private, pip needs your GitHub login to fetch it: run
+`gh auth setup-git` once.
 
 ## Data
 
