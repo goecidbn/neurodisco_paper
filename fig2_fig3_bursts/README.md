@@ -103,7 +103,7 @@ Condition keys are formatted as `pattern_voltage`, for example `0.08_5.2`; spont
 |---|---:|---|
 | `n_reference_intervals` | 1 | Number of initial spontaneous intervals whose bursts form the reference order; they must precede the first stimulation and are excluded from all comparisons |
 | `metric` | `kendall` | Rank similarity; `kendall` or `spearman` |
-| `min_overlap` | 10 | Minimum number of neurons with finite ranks in both compared bursts |
+| `min_overlap` | 5 | Minimum number of neurons with finite ranks in both compared bursts |
 | `burst_detect_bin_s` | 0.01 s | Temporal resolution of the population burst mask |
 | `min_quiet_gap_s` | 1.0 s | Burst sections separated by a shorter quiet gap are merged; a gap of exactly this length remains a separator. Must be a multiple of `burst_detect_bin_s` |
 | `burst_onset_preroll_s` | 0.005 s | Time included before the detected onset |

@@ -358,7 +358,9 @@ def test_example_data_full_analysis():
     result = analyze_recording(stim_times, spikes)
     assert len(result["burst_table"]) == 3334
     assert int(result["burst_table"]["is_reference"].sum()) == 18
-    assert len(result["pairwise_table"]) == 1_953_329
+    # with min_overlap = 5, the default of AnalysisConfig and the value the
+    # legend of Fig. 3h states; min_overlap = 10 gives 1_953_329 pairs
+    assert len(result["pairwise_table"]) == 1_971_007
     assert len(result["first_burst_table"]) == 91
     pd.testing.assert_frame_equal(
         compute_burst_statistics(stim_times, spikes),
