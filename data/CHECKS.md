@@ -10,7 +10,7 @@ with what was seen; nothing is adjusted to make it pass.
 | | Check | Result |
 |---|---|---|
 | 0.1 | MEA X with the export of the stimulation blocks and the voltage log is installed. Commit: | |
-| 0.2 | pyrave 1.0.0 or later is installed. Version: | |
+| 0.2 | pyrave 1.0.0 is installed for the export: MEA X runs its sync, which later versions of pyrave no longer hold. The figures use the copy in this repository. Version: | |
 | 0.3 | This repository is installed and `python -m pytest` passes (tests that need recordings are skipped). Commit: | |
 
 ## Per recording

@@ -10,10 +10,8 @@ import pytest
 
 import synthetic
 
-pytest.importorskip("pyrave", reason="pyrave is not installed (see environment.yml)")
-
-import paper_figures  # noqa: E402
-import paper_numbers  # noqa: E402
+import paper_figures
+import paper_numbers
 
 PLANTED = {unit: centre for unit, centre in synthetic.FIELDS.items() if centre is not None}
 

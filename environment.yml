@@ -3,8 +3,8 @@
 #   conda env create --file environment.yml
 #   conda activate neurodisco-paper
 #
-# The last two pip lines install pyrave (receptive fields: Fig. 4, S8, 5F)
-# from its repository and this repository itself (ndpaper, burstcorr).
+# The last pip line installs this repository itself (ndpaper, burstcorr and
+# the part of pyrave that Fig. 4, S8 and 5F use).
 name: neurodisco-paper
 channels:
   - conda-forge
@@ -30,5 +30,6 @@ dependencies:
       - elephant==1.1.1
       - neo==0.14.2
       - quantities==0.16.2
-      - pyrave @ git+https://github.com/goecidbn/pyrave.git@v1.0.0
+      - zarr==3.1.5
+      - tqdm==4.70.1
       - -e .

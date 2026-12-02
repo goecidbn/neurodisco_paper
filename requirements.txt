@@ -13,7 +13,8 @@ toml
 elephant==1.1.1
 neo==0.14.2
 quantities==0.16.2
-pyrave @ git+https://github.com/goecidbn/pyrave.git@v1.0.0
+zarr==3.1.5
+tqdm==4.70.1
 ipykernel
 jupyterlab
 nbclient

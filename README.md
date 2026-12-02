@@ -50,12 +50,11 @@ python -m pip install -r requirements.txt
 python -m pip install -e .
 ```
 
-Both install the pinned versions of the packages the figures use, pyrave
-1.0.0 (the receptive field analysis, from its own repository), and this
+Both install the pinned versions of the packages the figures use and this
 repository itself: the package `ndpaper`, which finds and reads the NWB
-files, and `burstcorr`, the burst analysis of Fig. 2 and 3. As long as the
-pyrave repository is private, pip needs your GitHub login to fetch it: run
-`gh auth setup-git` once.
+files, `burstcorr`, the burst analysis of Fig. 2 and 3, and `pyrave`, the
+part of the receptive field analysis that Fig. 4, S8 and 5F use
+([pyrave/README.md](pyrave/README.md)).
 
 ## Data
 
@@ -104,6 +103,7 @@ version of Matplotlib changes a file without changing the figure.
     fig2_fig3_bursts/        Fig. 2 and 3: package burstcorr, two notebooks, its tests
     fig4_receptive_fields/   Fig. 4 and S8: numbers, panels, one notebook
     fig5_frozen_noise/       Fig. 5B to 5F: one script per panel
+    pyrave/                  the part of pyrave 1.0.0 that Fig. 4, S8 and 5F use
     data/                    the NWB files go here; recordings.toml lists them
     reference/               panels and numbers to compare with
     tests/                   tests of ndpaper and of Fig. 4 and 5
@@ -121,9 +121,9 @@ brought here with their history (`git log -- fig5_frozen_noise`):
   recording.
 - **Syncing of the light stimulus** with the recording, done by pyrave
   before the NWB file is written.
-- **The receptive field analysis** itself (spike triggered average and what
-  is measured on it). It is the package pyrave, which the environment
-  installs; Fig. 4, S8 and 5F call it.
+- **The rest of pyrave.** Of the receptive field analysis only the part that
+  Fig. 4, S8 and 5F call is here, copied from pyrave 1.0.0
+  ([pyrave/README.md](pyrave/README.md)).
 - **The recordings.**
 
 ## License and citation

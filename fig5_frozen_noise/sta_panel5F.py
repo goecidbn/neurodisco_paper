@@ -45,8 +45,9 @@ def sta_from_nwb(nwb_path, channels=None, dt=0.01, lags=range(-5, 1), window_s=3
     Returns a dict with Channel, Lag, STA, Spike_count, N_effective and
     Stim_duration, one entry per unit and lag.
 
-    The STA itself is not part of this repository. This function is the only
-    place of this folder that calls it; pyrave is installed with the environment.
+    The STA itself is computed by pyrave (the copy in `pyrave/` at the root of
+    this repository). This function is the only place of this folder that
+    calls it.
     """
     from pyrave.rfanalysis import binned, sta_of
     from pyrave.stim import classify_blocks, select_blocks

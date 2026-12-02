@@ -11,8 +11,8 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 # The versions the figures were checked with are pinned in environment.yml.
-# pyrave (receptive fields: Fig. 4, S8, 5F) is not on PyPI and is installed
-# from its repository, see environment.yml.
+# zarr and tqdm are needed by the copy of pyrave (receptive fields: Fig. 4,
+# S8, 5F), see pyrave/README.md.
 dependencies = [
   "numpy>=1.26",
   "pandas>=2.2",
@@ -24,15 +24,21 @@ dependencies = [
   "neo>=0.14",
   "quantities>=0.16",
   "toml",
+  "zarr>=3",
+  "tqdm",
 ]
 
 [project.optional-dependencies]
 test = ["pytest", "nbclient", "nbformat", "ipykernel"]
 
-# Two packages: what the figure folders share, and the burst analysis of
-# Fig. 2 and 3. The scripts of Fig. 4 and 5 are run from their folders.
+# Three packages: what the figure folders share, the burst analysis of
+# Fig. 2 and 3, and the part of pyrave that Fig. 4, S8 and 5F use. The scripts
+# of Fig. 4 and 5 are run from their folders.
 [tool.setuptools]
-packages = ["ndpaper", "burstcorr"]
+packages = [
+  "ndpaper", "burstcorr",
+  "pyrave", "pyrave.rfanalysis", "pyrave.stim", "pyrave.syncing", "pyrave.utils",
+]
 
 [tool.setuptools.package-dir]
 ndpaper = "ndpaper"

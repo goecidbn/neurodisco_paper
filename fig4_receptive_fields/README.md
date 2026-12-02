@@ -29,7 +29,8 @@ with `python make_figures.py fig4` at the root.
 The analysis itself is not in this folder: the spike triggered average, its
 z values (with the correction for spikes that fell on the same picture), the
 clusters and the classification of the stimulation blocks are the package
-pyrave, which the environment installs.
+pyrave. The part of it used here is in `pyrave/` at the root of this
+repository, copied from pyrave 1.0.0 (`pyrave/README.md`).
 
 ## Checked
 
