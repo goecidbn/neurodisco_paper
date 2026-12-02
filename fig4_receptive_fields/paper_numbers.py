@@ -8,8 +8,8 @@ once.
 The recordings are read from their NWB files in `data/` (data/README.md
 says where they come from; NEURODISCO_DATA names another folder). The
 analysis itself, the spike triggered average and what is measured on it, is
-not part of this repository: it is the package pyrave, installed with the
-environment.
+not in this folder: it is the package pyrave, of which the part used here is
+copied into `pyrave/` at the root of this repository.
 
 The paper runs on the **whole** block, transient included, because that is how
 the reported numbers were measured. The light sensitivity project next door

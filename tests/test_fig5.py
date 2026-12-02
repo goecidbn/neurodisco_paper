@@ -64,8 +64,6 @@ def test_panel_gives_its_reference_numbers(panel, tmp_path, monkeypatch):
     script, recid = fig5_numbers.PANELS[panel]
     if not _has(recid):
         pytest.skip(f"the NWB file of RecID {recid} is not in data/")
-    if panel == "5F":
-        pytest.importorskip("pyrave", reason="pyrave is not installed (see environment.yml)")
     monkeypatch.setenv("NEURODISCO_OUTPUTS", str(tmp_path))
 
     found = fig5_numbers.numbers_of(panel, fig5_numbers.run_panel(panel))
@@ -87,7 +85,6 @@ def test_panel_5f_matches_the_stored_maps(tmp_path, monkeypatch):
     """The maps computed from the NWB file are the maps stored when the panel was made."""
     if not _has(875):
         pytest.skip("the NWB file of RecID 875 is not in data/")
-    pytest.importorskip("pyrave", reason="pyrave is not installed (see environment.yml)")
     monkeypatch.setenv("NEURODISCO_OUTPUTS", str(tmp_path))
     maps = fig5_numbers.run_panel("5F")["maps"]
     stored = np.load(fig5_numbers.REPOSITORY / "reference" / "fig5"
