@@ -27,6 +27,15 @@ def test_a_recid_is_not_found_inside_a_longer_one(tmp_path):
         data.nwb_of(875, folder=tmp_path)
 
 
+def test_a_recid_may_be_padded_with_zeros_in_the_name(tmp_path):
+    for digits in ("001", "010", "1001"):
+        (tmp_path / f"2026_RecID-{digits}_x.nwb").touch()
+    for recid, digits in ((1, "001"), (10, "010"), (1001, "1001")):
+        assert data.nwb_of(recid, folder=tmp_path).name == f"2026_RecID-{digits}_x.nwb"
+    with pytest.raises(FileNotFoundError, match="RecID-100 "):
+        data.nwb_of(100, folder=tmp_path)
+
+
 def test_outputs_go_to_a_folder_that_is_made(recording, tmp_path):
     folder = data.output_dir("fig5", "numbers")
     assert folder == tmp_path / "outputs" / "fig5" / "numbers" and folder.is_dir()

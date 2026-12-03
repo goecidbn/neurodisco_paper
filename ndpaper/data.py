@@ -56,7 +56,8 @@ def nwb_of(recid: int, folder: str | Path | None = None) -> Path:
     """The NWB file of a recording.
 
     Args:
-        recid: Number of the recording, e.g. 875 for ``..._RecID-875_...``.
+        recid: Number of the recording, e.g. 875 for ``..._RecID-875_...``
+            and 1 for ``..._RecID-001_...``.
         folder: Where to look; by default :func:`data_dir`.
 
     Raises:
@@ -64,7 +65,7 @@ def nwb_of(recid: int, folder: str | Path | None = None) -> Path:
         ValueError: If it holds more than one.
     """
     folder = Path(folder) if folder is not None else data_dir()
-    named = re.compile(rf"RecID[-_]?{int(recid)}(?!\d)")
+    named = re.compile(rf"RecID[-_]?0*{int(recid)}(?!\d)")
     found = sorted(
         path for path in folder.glob(f"*{NWB_SUFFIX}") if named.search(path.name)
     ) if folder.is_dir() else []
