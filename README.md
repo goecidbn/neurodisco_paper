@@ -119,8 +119,8 @@ brought here with their history (`git log -- fig5_frozen_noise`):
 
 - **MEA X**, the spike sorting pipeline. It writes the NWB file of a
   recording.
-- **Syncing of the light stimulus** with the recording, done by pyrave
-  before the NWB file is written.
+- **Syncing of the light stimulus** with the recording, done by neurodisco
+  (by pyrave before December 2026). Its result is in the NWB file.
 - **The rest of pyrave.** Of the receptive field analysis only the part that
   Fig. 4, S8 and 5F call is here, copied from pyrave 1.0.0
   ([pyrave/README.md](pyrave/README.md)).

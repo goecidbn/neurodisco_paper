@@ -22,8 +22,12 @@ e.g.
 
     2025-06-30T16-24-58_RecID-875_45580_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV25_2.nwb
 
-and `ndpaper.data.nwb_of(875)` returns the one `.nwb` file of this folder
-whose name holds `RecID-875`. Nothing else of the name has to match.
+and `ndpaper.data.nwb_of(875)` returns the one `.nwb` file in this folder or
+a folder in it whose name holds `RecID-875`. Nothing else of the name has to
+match. A download from DANDI can therefore stay as it is, with a folder per
+culture and a longer name for every file:
+
+    sub-<culture>/sub-<culture>_ses-2025-06-30T16-24-58-RecID-875-45580-....nwb
 
 ## What a file holds
 
@@ -62,8 +66,9 @@ tools before it are separate:
 
 1. **MEA X** sorts the spikes of a recording and exports the units as NWB
    file.
-2. **pyrave** aligns the log of the LED panel with the recording. MEA X
-   writes the synced stimulus and its blocks into the NWB file.
+2. **neurodisco** (pyrave before December 2026) aligns the log of the LED
+   panel with the recording. MEA X writes the synced stimulus and its blocks
+   into the NWB file.
 
 The voltage of the LED driver is not part of the LED log. For a recording
 that ran at several voltages it comes from the voltage log of the power

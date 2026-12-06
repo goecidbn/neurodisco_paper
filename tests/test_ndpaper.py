@@ -27,6 +27,17 @@ def test_a_recid_is_not_found_inside_a_longer_one(tmp_path):
         data.nwb_of(875, folder=tmp_path)
 
 
+def test_a_file_is_found_in_the_folders_dandi_makes(tmp_path):
+    culture = tmp_path / "001234" / "sub-MEA45580-prep20250605"
+    culture.mkdir(parents=True)
+    path = culture / f"{culture.name}_ses-2025-06-30T16-24-58-RecID-875-45580-DIV25_image.nwb"
+    path.touch()
+    assert data.nwb_of(875, folder=tmp_path) == path
+    (tmp_path / "2025_RecID-875_x.nwb").touch()
+    with pytest.raises(ValueError, match="2 NWB files of RecID-875.*sub-MEA45580"):
+        data.nwb_of(875, folder=tmp_path)
+
+
 def test_a_recid_may_be_padded_with_zeros_in_the_name(tmp_path):
     for digits in ("001", "010", "1001"):
         (tmp_path / f"2026_RecID-{digits}_x.nwb").touch()

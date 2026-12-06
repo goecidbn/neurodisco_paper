@@ -2,7 +2,8 @@
 
 The figures read one NWB file per recording. The files are not part of the
 repository; data/README.md says where they come from. A file is found by the
-number of its recording (RecID), which is part of every file name:
+number of its recording (RecID), which is part of every file name, in the
+folder itself or in one below it (a download from DANDI has one per culture):
 
     from ndpaper.data import nwb_of, output_dir
 
@@ -58,7 +59,8 @@ def nwb_of(recid: int, folder: str | Path | None = None) -> Path:
     Args:
         recid: Number of the recording, e.g. 875 for ``..._RecID-875_...``
             and 1 for ``..._RecID-001_...``.
-        folder: Where to look; by default :func:`data_dir`.
+        folder: Where to look, with the folders in it; by default
+            :func:`data_dir`.
 
     Raises:
         FileNotFoundError: If the folder holds no NWB file of this recording.
@@ -67,7 +69,7 @@ def nwb_of(recid: int, folder: str | Path | None = None) -> Path:
     folder = Path(folder) if folder is not None else data_dir()
     named = re.compile(rf"RecID[-_]?0*{int(recid)}(?!\d)")
     found = sorted(
-        path for path in folder.glob(f"*{NWB_SUFFIX}") if named.search(path.name)
+        path for path in folder.rglob(f"*{NWB_SUFFIX}") if named.search(path.name)
     ) if folder.is_dir() else []
     if not found:
         raise FileNotFoundError(
@@ -77,7 +79,7 @@ def nwb_of(recid: int, folder: str | Path | None = None) -> Path:
     if len(found) > 1:
         raise ValueError(
             f"{len(found)} NWB files of RecID-{recid} in {folder}: "
-            + ", ".join(path.name for path in found)
+            + ", ".join(str(path.relative_to(folder)) for path in found)
         )
     return found[0]
 
