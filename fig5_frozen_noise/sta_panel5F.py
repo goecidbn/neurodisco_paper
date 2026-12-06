@@ -3,6 +3,7 @@ import numpy as np
 from cycler import cycler
 import matplotlib.pyplot as plt
 from ndpaper.data import nwb_of, output_dir
+from ndpaper.figures import save_figure
 
 def apply_style(palette='RdBu_r'):
     cmap = plt.get_cmap(palette)
@@ -175,4 +176,4 @@ fig, axes = plot_three_sta(
 
 plot_dir = output_dir('fig5')
 plot_tag = "_uncorrected" if sta_correction == 'none' else f"_{sta_correction}"
-fig.savefig(os.path.join(plot_dir, f"STA-{rec_id}_{'-'.join(selected_channels)}{plot_tag}.svg"))
+save_figure(fig, os.path.join(plot_dir, f"STA-{rec_id}_{'-'.join(selected_channels)}{plot_tag}.svg"))

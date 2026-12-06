@@ -5,8 +5,9 @@
     python make_figures.py fig2_fig3 fig4
 
 Figures and tables go to outputs/<figure>/ (NEURODISCO_OUTPUTS names another
-folder). A notebook is run as it stands and its copy with the results is
-written there as well; the notebooks of the repository are not changed.
+folder), every panel as SVG and PDF for the layout and as PNG (ndpaper.figures).
+A notebook is run as it stands and its copy with the results is written there
+as well; the notebooks of the repository are not changed.
 A figure whose recordings are missing is left out and named at the end.
 """
 

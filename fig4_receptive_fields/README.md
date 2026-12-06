@@ -41,5 +41,10 @@ pyrave syncs to, and the same here as from the code in the pyrave repository
 this folder came from. `tests/test_fig4.py` runs the code on a small
 recording with two planted fields.
 
-Not checked here: the six recordings of the paper as NWB files. Once they
-are in `data/`, the notebook has to give the numbers stored in it.
+The six recordings of the paper, as the NWB files on DANDI
+(`data/README.md`), give the numbers stored in the notebook. Those files are
+synced with neurodisco 1.1.0: a stimulation block ends with its last picture.
+The numbers of version 2 of the preprint were made with the sync of pyrave
+1.0.0, which also counted the dark frames the LED panel shows after the last
+picture, until the stop handshake, as part of the block. What that changed is
+listed in `reference/CHANGES_vs_preprint_v2.md`.

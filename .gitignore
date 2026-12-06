@@ -12,7 +12,8 @@ dist/
 .ipynb_checkpoints/
 
 # Recordings: they come from the data archive, see data/README.md
-/data/*.nwb
+/data/**/*.nwb
+/data/**/dandiset.yaml
 
 # Figures and tables written by the scripts and notebooks
 /outputs/

@@ -332,15 +332,16 @@ def test_example_data_burst_statistics():
     spikes = load_spike_times(EXAMPLE_NWB)
     statistics = compute_burst_statistics(stim_times, spikes)
     assert len(statistics) == 236
-    assert int(statistics["n_bursts"].sum()) == 3334
+    assert int(statistics["n_bursts"].sum()) == 3326
 
     table = summarize_pop_mfr_by_condition(statistics, condition_order=CONDITION_ORDER)
     assert list(table["condition"]) == list(CONDITION_ORDER)
     assert list(table["count"]) == [140, 16, 16, 16, 16, 16, 16]
     np.testing.assert_allclose(
         table["mean"],
-        [1.3231207873701578, 1.3069965277777778, 1.3640451388888888,
-         1.576484375, 1.1848697916666666, 1.1332638888888888, 1.2528125],
+        [1.3231221911899518, 1.306953125, 1.3646354166666668,
+         1.5755468750000001, 1.1849218750000001, 1.1332638888888888,
+         1.2527256944444445],
         rtol=0, atol=1e-12,
     )
 
@@ -356,11 +357,11 @@ def test_example_data_full_analysis():
     stim_times = load_stimulus_table(EXAMPLE_NWB)
     spikes = load_spike_times(EXAMPLE_NWB)
     result = analyze_recording(stim_times, spikes)
-    assert len(result["burst_table"]) == 3334
+    assert len(result["burst_table"]) == 3326
     assert int(result["burst_table"]["is_reference"].sum()) == 18
     # with min_overlap = 5, the default of AnalysisConfig and the value the
-    # legend of Fig. 3h states; min_overlap = 10 gives 1_953_329 pairs
-    assert len(result["pairwise_table"]) == 1_971_007
+    # legend of Fig. 3h states; min_overlap = 10 gives 1_951_978 pairs
+    assert len(result["pairwise_table"]) == 1_969_730
     assert len(result["first_burst_table"]) == 91
     pd.testing.assert_frame_equal(
         compute_burst_statistics(stim_times, spikes),
