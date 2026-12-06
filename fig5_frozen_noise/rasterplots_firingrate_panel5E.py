@@ -6,6 +6,7 @@ import os
 import matplotlib.gridspec as gridspec
 import re
 from ndpaper.data import nwb_of, output_dir
+from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
 
 de_length = 0.0625 #s
@@ -332,6 +333,6 @@ file_stem = (
 
 plot_dir = output_dir('fig5')
 os.makedirs(plot_dir, exist_ok=True)
-fig.savefig(os.path.join(plot_dir, f"{file_stem}.svg"))
+save_figure(fig, os.path.join(plot_dir, f"{file_stem}.svg"))
 
 plt.show()

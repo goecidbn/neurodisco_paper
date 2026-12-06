@@ -9,6 +9,7 @@ from elephant.spike_train_correlation import spike_time_tiling_coefficient
 from matplotlib.colors import LinearSegmentedColormap
 import re 
 from ndpaper.data import nwb_of, output_dir
+from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
 
 de_length = 0.0625 #s
@@ -348,7 +349,7 @@ for channel_of_interest in channels_to_plot:
     ax.set_title(f'{short_label}')
  
     plt.tight_layout()
-    plt.savefig(os.path.join(save_dir, f"STTC-Heatmap-TrialxTrial-ByPattern_{channel_of_interest}_dt{dt_str}_{rec_id}_MEA{MEA}_{Experiment}_{length}.svg"), bbox_inches='tight')
+    save_figure(plt.gcf(), os.path.join(save_dir, f"STTC-Heatmap-TrialxTrial-ByPattern_{channel_of_interest}_dt{dt_str}_{rec_id}_MEA{MEA}_{Experiment}_{length}.svg"), bbox_inches='tight')
     plt.close()
 
 

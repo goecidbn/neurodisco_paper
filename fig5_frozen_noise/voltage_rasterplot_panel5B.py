@@ -6,6 +6,7 @@ import os
 import seaborn as sns
 import re 
 from ndpaper.data import nwb_of, output_dir
+from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
 
 de_length = 0.0625 #s
@@ -286,6 +287,6 @@ for ch_idx, selected_channel in enumerate(channels_to_plot):
 
 
     save_path = os.path.join(save_dir, f"Colored_Rasterplot_RecID-{rec_id}_MEA{MEA}-{Experiment}_pattern{general_pattern}-{selected_channel}-all-voltages-{noise_strength}-{length}.svg")
-    fig.savefig(save_path, dpi=dpi)
+    save_figure(fig, save_path, dpi=dpi)
     plt.close(fig)  
     print(f"  Saved to {save_path}")
