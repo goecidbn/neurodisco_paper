@@ -248,7 +248,7 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
     """The same unit's field through fourteen hours, one row per coverage.
 
     RecID-1019 runs 96 poisson blocks of 4.5 min over 14.3 h, alternating
-    between 8 % and 24 % of the LEDs lit while the driver cycles through
+    between 8 % and 25 % of the LEDs lit while the driver cycles through
     5.2, 5.5 and 6.0 V. The caption describes two rows of eight segments
     each, so eight blocks are taken per coverage, spread evenly over the
     whole recording: each row therefore spans the intensity cycle rather
@@ -268,8 +268,9 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
 
     # The two coverages the protocol alternates between, read from the
     # patterns themselves so that this file depends on nothing but pyrave.
-    # The panel is asked for 8 % and 25 %; the measured values are 7.7 % and
-    # 24.1 %, because only whole LEDs can be switched.
+    # The panel is asked for 8 % and 25 %; measured over the frames of the
+    # blocks they are 8.0 % and 25.0 %. (A sync that counted the dark frames
+    # after the last picture into the block measured 7.7 % and 24.1 %.)
     poisson = [kind for kind in classify_blocks(export)
                if kind.kind == "poisson"]
     nominal = {kind.block: min(NOMINAL, key=lambda want:
