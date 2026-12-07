@@ -66,6 +66,19 @@ def test_panel_4a_draws_the_two_strongest_fields(recording):
     assert len(figure.axes) >= 10          # two units, five lags
 
 
+def test_panel_s8b_names_the_hour_and_voltage_of_each_block(recording):
+    """Blocks 1 and 3 are 8 %, at 5.2 and 6.0 V; block 2, the next after block 1, is 25 % at 6.0 V."""
+    unit = next(iter(PLANTED))
+    figure, rows = paper_figures.panel_s8b(synthetic.RECID, unit=unit, per_row=2,
+                                           every_h=240 / 3600)
+    assert [(row["block"], row["coverage"], row["voltage"]) for row in rows] == [
+        (1, 0.08, 5.2), (3, 0.08, 6.0), (2, 0.25, 6.0)]
+    titles = [achse.get_title() for achse in figure.axes if achse.get_visible() and achse.images]
+    assert [title.split("\n")[0] for title in titles] == [
+        "0.0 h (5.2 V)", "0.1 h (6.0 V)", "0.0 h (6.0 V)"]
+    assert all(row["peak_pixel"] == 16 * PLANTED[unit][0] + PLANTED[unit][1] for row in rows)
+
+
 def test_s8a_and_s8b_share_one_colour_scale():
     """The tiles of both panels take the scale of the strongest, and the bar follows."""
     import matplotlib.pyplot as plt
