@@ -78,6 +78,14 @@ panels to `outputs/<figure>/`. One figure only: `python make_figures.py fig5`
 (`fig2_fig3`, `fig4`, `fig5`). The scripts and notebooks can also be run one
 by one; a notebook is opened with `jupyter lab`.
 
+The figures as in the paper: Fig. 2 and 3 come out of their notebooks as one
+figure each; the panels of Fig. 4, 5 and S8 are put together with their
+drawings at the end (`python -m ndpaper.compose`), in `outputs/figures/`. The
+drawings, schemes and the HD-ND panels of Fig. 4, are images in
+[figure_assets/](figure_assets/README.md). PDF and PNG of the composed figures
+need cairosvg and the cairo library (macOS: `brew install cairo`); without it
+they are written as SVG.
+
 Fig. 5 takes about half a minute, Fig. 2 and 3 about three minutes.
 
 ## Tests
@@ -99,7 +107,9 @@ version of Matplotlib changes a file without changing the figure.
 
 ## Layout
 
-    ndpaper/                 shared: finding the NWB file of a recording, reading it
+    ndpaper/                 shared: finding the NWB file of a recording, reading it,
+                             composing the figures
+    figure_assets/           the drawings of the figures (schemes, HD-ND panels)
     fig2_fig3_bursts/        Fig. 2 and 3: package burstcorr, two notebooks, its tests
     fig4_receptive_fields/   Fig. 4 and S8: numbers, panels, one notebook
     fig5_frozen_noise/       Fig. 5B to 5F: one script per panel

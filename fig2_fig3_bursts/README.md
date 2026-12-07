@@ -140,8 +140,7 @@ The example times (`SPONT_EXAMPLE_ONSET_S`, `STIM_EXAMPLES`) select the spontane
 |---|---|
 | `burst_statistics_over_time.svg/.png` | Seven burst statistics per detection interval over recording time |
 | `burst_statistics_by_condition.csv` | Burst statistics pooled per condition |
-| `burst_order_overview.svg/.png` | Two example bursts with units ordered by first-spike latency in burst A, their latency ranks against each other with the rank similarity, similarity of every spontaneous burst to the reference over time, similarity per condition (violin), and similarity of the first burst after each stimulation onset (box plot) |
-| `all_to_all_similarity_matrices.svg/.png` | Clustered within-condition burst-by-burst similarity matrices |
+| `fig3.svg/.pdf/.png` | Figure 3 as one figure. a-f: two example bursts with units ordered by first-spike latency in burst A, their latency ranks against each other with the rank similarity, similarity of every spontaneous burst to the reference over time, similarity per condition (violin), and similarity of the first burst after each stimulation onset (box plot). g, h: clustered within-condition burst-by-burst similarity matrices, framed in the color of the condition |
 
 The example bursts are set by `EXAMPLE_A_START_S`, `EXAMPLE_B_START_S`, and `EXAMPLE_WINDOW_S` (150 ms windows at 626.06 s and 61 884.925 s). Their rank similarity uses the same overlap-aware statistic as the analysis (τ = 0.54, 42 shared units).
 

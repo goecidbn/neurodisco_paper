@@ -8,6 +8,7 @@ import re
 from ndpaper.data import nwb_of, output_dir
 from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
+from light_power import light_power
 
 de_length = 0.0625 #s
 Experiment = "192blocks"
@@ -143,7 +144,7 @@ def raster_single_channel_multi_voltage(spikes, time_periods_dict, channel,
         voltage = voltage_map[label]
         bg_color = voltage_colors[voltage]
         ax.axhspan(band_bottom, band_top, facecolor=(*bg_color[:3], 0.65), zorder=0)
-        ax.text(-0.01, (band_bottom + band_top) / 2, f"{voltage} V", transform=ax.get_yaxis_transform(), ha='right', va='center', rotation=90, clip_on=False)
+        ax.text(-0.01, (band_bottom + band_top) / 2, f"{light_power(voltage)} µW", transform=ax.get_yaxis_transform(), ha='right', va='center', rotation=90, clip_on=False)
  
     ticks = np.arange(0, duration + 1, tick_step)
     tick_labels = [f"{v:g}" for v in ticks + start_offset]

@@ -19,6 +19,7 @@ dependencies:
   - seaborn=0.13.2
   - h5py=3.14.0
   - toml
+  - cairosvg
   - libblas=*=*openblas
   - ipykernel
   - jupyterlab
