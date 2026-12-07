@@ -11,6 +11,7 @@ import re
 from ndpaper.data import nwb_of, output_dir
 from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
+from light_power import light_power
 
 Experiment = "192blocks"
 
@@ -340,9 +341,9 @@ for dt in dt_values:
     if legend_done:
         ax.legend(loc='upper left', frameon=False, handletextpad=0.3, borderpad=0.2, fontsize=7)
     ax.set_xticks(np.arange(len(voltages_ordered)))
-    ax.set_xticklabels([f'{v} V' for v in voltages_ordered])
+    ax.set_xticklabels([f'{light_power(v)}' for v in voltages_ordered])
     ax.set_xlim(-0.6, len(voltages_ordered) - 0.4)
-    ax.set_xlabel('LED driver voltage (V)')
+    ax.set_xlabel('Total light power (µW)')
     ax.set_ylabel('Average STTC (per unit per pattern)')
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False) 

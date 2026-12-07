@@ -11,6 +11,7 @@ import re
 from ndpaper.data import nwb_of, output_dir
 from ndpaper.figures import save_figure
 from nwb_io import load_nwb_to_dict, load_nwb_stimulus
+from light_power import light_power
 
 de_length = 0.0625 #s
 Experiment = "192blocks"
@@ -258,7 +259,7 @@ voltage_pattern_pairs_bypattern = [
     (5.4, 'A4'), (5.6, 'A3'), (5.8, 'A2'), (6.0, 'A'),
     (5.4, 'B4'), (5.6, 'B3'), (5.8, 'B2'), (6.0, 'B'),
 ]
-voltage_sublabels   = ['5.4V', '5.6V', '5.8V', '6.0V']
+voltage_sublabels   = [f'{light_power(v)} µW' for v in (5.4, 5.6, 5.8, 6.0)]
 pattern_block_labels = ['A', 'B']
  
 all_time_periods_bypattern   = []
