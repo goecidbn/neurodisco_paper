@@ -256,12 +256,18 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
               every_h: float = 2.0, setting=None):
     """The same unit's field through fourteen hours, one row per coverage.
 
-    RecID-1019 runs 96 poisson blocks of 4.5 min over 14.3 h, alternating
-    between 8 % and 25 % of the LEDs lit while the driver cycles through
-    5.2, 5.5 and 6.0 V. The caption describes two rows of eight segments
-    each, so eight blocks are taken per coverage, spread evenly over the
-    whole recording: each row therefore spans the intensity cycle rather
-    than holding it fixed.
+    RecID-1019 runs 96 poisson blocks of 4.3 min, one every 9 min over
+    14.3 h, alternating between 8 % and 25 % of the LEDs lit. The LED
+    driver ran each block at 5.2, 5.5 or 6.0 V, in shuffled order, 16 blocks
+    of each coverage at each voltage. The caption describes two rows of
+    eight segments each, so eight blocks are taken per coverage, spread
+    evenly over the whole recording: each row therefore spans all three
+    voltages rather than holding one fixed.
+
+    The hours are counted from the first frame of the first block, which
+    starts one hour after the recording does. Each title names the voltage
+    of its block: spike count and effect size follow the voltage, not the
+    time, and without it a weak tile would read as drift.
 
     Colour is the effect size, as in S8A, so that segments built on
     different numbers of spikes can be compared at all.
@@ -329,6 +335,17 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
                 genommen.append(best)
         chosen.append((coverage, genommen))
 
+    # The voltage of the LED driver per block, in the order of the blocks.
+    # Only the NWB file knows it, from the voltage log of the power supply.
+    voltage = export.attrs["block_voltage_v"]
+    unknown = [block for _, numbers in chosen for block in numbers
+               if voltage[block - 1] is None]
+    if unknown:
+        raise ValueError(
+            f"The NWB file of RecID-{recid} has no voltage for blocks "
+            f"{unknown}. It needs the one with the voltage log added "
+            f"(data/recordings.toml names its sha256).")
+
     selection = select_kind(classify_blocks(export), "poisson")
     piece = binned(export, selection, bin_us=setting["bin_us"])
     stamps = np.asarray(piece.times)
@@ -363,6 +380,7 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
             flat = int(np.argmax(np.abs(effect)))
             found.append({
                 "block": int(kind.block), "hour": hour,
+                "voltage": voltage[kind.block - 1],
                 "coverage": float(coverage),
                 "coverage_measured": float(kind.coverage),
                 "n_spikes": int(counts[name_row, taken].sum()),
@@ -372,8 +390,9 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
                 "peak_column": flat % effect.shape[1],
                 "z_peak": float(np.abs(sta.z[0, :, :, 0]).max())})
             bilder.append((achse, effect))
-            achse.set_title("{:.1f} h\n{} spikes".format(
-                hour, found[-1]["n_spikes"]), fontsize=7)
+            achse.set_title("{:.1f} h ({:.1f} V)\n{} spikes".format(
+                hour, found[-1]["voltage"], found[-1]["n_spikes"]),
+                fontsize=7)
         axes[zeile, 0].set_ylabel(f"{100 * coverage:.0f}% coverage",
                                   fontsize=8)
 

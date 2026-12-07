@@ -18,7 +18,10 @@ Panels B, C, D, F and G of Fig. 4 are not from this data and are not here.
   claim, and the setting the paper ran on (`SETTING`).
 - `paper_figures.py`: one function per panel. Each returns the figure and
   the numbers its caption states. S8A and S8B share one colour scale
-  (`share_scale`), and the colour bar next to S8B serves both.
+  (`share_scale`), and the colour bar next to S8B serves both. Each tile
+  of S8B names its hour, counted from the first block, and the voltage of
+  the LED driver in its block, which the NWB file of RecID 1019 holds
+  since its voltage log was added (`data/CHECKS_RESULTS.md`).
 - `Methods_Paper.ipynb`: calls both, explains what every map is, and writes
   the panels and the numbers to `outputs/fig4/`. The results stored in the
   notebook are those of the recordings of the paper.
