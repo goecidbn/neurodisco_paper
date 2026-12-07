@@ -3,7 +3,8 @@
 Every NWB file of the paper goes through these checks before it is archived
 and its checksum is entered in [recordings.toml](recordings.toml). One copy
 of the table at the end per recording. A check that fails is written down
-with what was seen; nothing is adjusted to make it pass.
+with what was seen; nothing is adjusted to make it pass. The results for the
+files of the first archived version are in [CHECKS_RESULTS.md](CHECKS_RESULTS.md).
 
 ## Once, before the first recording
 

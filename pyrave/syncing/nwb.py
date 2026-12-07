@@ -155,10 +155,10 @@ def _blocks(handle, n_frames: int, path: str) -> dict:
     """blocks (B, 2), block (F,), block_end_us (B,) and what the table adds."""
     if BLOCKS not in handle:
         raise ValueError(
-            f"{path} holds the stimulus but not its blocks ({BLOCKS}). Add "
-            f"the stimulus again with a current MEA X:\n"
-            f"  python -m meax.export {os.path.basename(path)} "
-            f"--stimulus <RecID-n.npz> --overwrite-stimulus")
+            f"{path} holds the stimulus but not its blocks ({BLOCKS}). Export "
+            f"the recording again from its store with a current MEA X and "
+            f"give it the synced stimulus:\n"
+            f"  python -m meax.export <store.zarr> --stimulus <RecID-n.npz>")
     table = handle[BLOCKS]
     first = np.asarray(table["first_frame"][()], dtype=np.int64)
     count = np.asarray(table["n_frames"][()], dtype=np.int64)
