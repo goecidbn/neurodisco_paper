@@ -5,8 +5,9 @@
 #   figures   what the recording is used for
 #   name      name of the recording; the file is <name>.nwb, and on DANDI its
 #             longer name holds it
-#   sha256    checksum of the archived NWB file. Empty until the files are in
-#             the data archive (see README.md in this folder)
+#   sha256    checksum of the NWB file, entered once it passed the checks of
+#             CHECKS.md (results: CHECKS_RESULTS.md); the archived file has
+#             the same checksum
 #
 # `python -m ndpaper.data` lists them and says which are in this folder.
 
@@ -14,52 +15,52 @@
 recid = 873
 figures = ["Fig. 2", "Fig. 3"]
 name = "2025-06-27T17-33-35_RecID-873_45581_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV22_3"
-sha256 = ""
+sha256 = "bd10a7f0b107a61fc26af4b8e6bc336346e7050afbe211e75ccb4474c9784a43"
 
 [[recording]]
 recid = 1108
 figures = ["Fig. 4A", "Fig. 4E", "numbers of the receptive fields in the text"]
 name = "2025-11-26T16-29-46_RecID-1108_45343_Typ5-18h-18I_pois008_corr075_line_5p8V_DIV27_HS259_2"
-sha256 = ""
+sha256 = "aebf5489e3cd1707a06f8ca3bbe0b7ca465354f5b0a14c6b9cf9a0d75abc8ec1"
 
 [[recording]]
 recid = 1112
 figures = ["numbers of the receptive fields in the text"]
 name = "2025-11-27T17-19-26_RecID-1112_45613_Typ5-18h-18I_pois008_corr075_square_5p8V_DIV28_HS257"
-sha256 = ""
+sha256 = "b91d1afe0eb02f9a944edf15ba86139fc2205fb2a5d28070cbe6a05db2e367a3"
 
 [[recording]]
 recid = 1113
 figures = ["numbers of the receptive fields in the text"]
 name = "2025-11-27T17-19-33_RecID-1113_45347_Typ5-18h-18I_pois008_corr075_square_5p8V_DIV28_HS258_2"
-sha256 = ""
+sha256 = "769359b7b088519ec2173d4da1c56ff319d5e380051df164f67a10758dcd55fc"
 
 [[recording]]
 recid = 1114
 figures = ["numbers of the receptive fields in the text"]
 name = "2025-11-27T17-19-41_RecID-1114_45350_Typ5-18h-18I_pois008_corr075_square_5p8V_DIV28_HS259_3"
-sha256 = ""
+sha256 = "b2587ecf28277b17e5d2defa78fa551957e73dc4f5443e8dce7e408a3aa4363c"
 
 [[recording]]
 recid = 1033
 figures = ["Fig. S8A"]
 name = "2025-08-13T15-16-53_RecID-1033_45617_Typ2-HalfField-0p25I-4x0p12N-0p12I_pois025_6V_DIV27_HS259_3"
-sha256 = ""
+sha256 = "91a3e6177217078972cc32a311654333457b5318a14b2a4f344f1e4f2b4f3888"
 
 [[recording]]
 recid = 1019
 figures = ["Fig. S8B"]
 name = "2025-08-07T09-14-49_RecID-1019_45572_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV21_HS259_4"
-sha256 = ""
+sha256 = "245468e17b32d1b6d5adf8e9789a8e67b776ea46a02384dca0a040e7de87c529"
 
 [[recording]]
 recid = 1216
 figures = ["Fig. 5B", "Fig. 5C", "Fig. 5D"]
 name = "2026-04-25T12-59-23_RecID-1216_45613_Typ4-18h-1N-15p4I-1N_pois008_5p4V-5p6V-5p8V-6V_DIV23_HS277"
-sha256 = ""
+sha256 = "b5e36bbb25c31939a786e3f71afd50250b2d9a3ad5d144c81b7f7e1b47c4e887"
 
 [[recording]]
 recid = 875
 figures = ["Fig. 5E", "Fig. 5F"]
 name = "2025-06-30T16-24-58_RecID-875_45580_Typ4-18h-1N-14p4I-2N_pois008-025_5p2V-5p5V-6V_DIV25_2"
-sha256 = ""
+sha256 = "d6e2d794f1228c4eeaf1534be243e7590b8f51efd60d1370de8dd5c8524e3069"
