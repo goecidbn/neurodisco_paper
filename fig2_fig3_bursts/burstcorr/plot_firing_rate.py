@@ -14,14 +14,16 @@ from matplotlib.colors import TwoSlopeNorm
 
 from .config import CONDITION_ORDER
 from .stimuli import ExampleEvent
-from .style import PALETTE, set_relative_ticks
+from matplotlib.patches import ConnectionPatch
+
+from .style import PALETTE, panel_letter, set_relative_ticks
 
 #: Panels in the top-right block of the overview figure: (column, y label).
 OVERVIEW_METRICS: tuple[tuple[str, str], ...] = (
     ("pop_mfr", "MFR per unit (Hz)"),
     ("n_bursts_per_min", "# bursts per min"),
-    ("avg_units_participating", "Mean # units per burst"),
-    ("frac_spikes_in_bursts", "Frac. of spk in bursts"),
+    ("avg_units_participating", "Mean # units in burst"),
+    ("frac_spikes_in_bursts", "Frac. of spikes in bursts"),
 )
 
 
@@ -187,6 +189,8 @@ def plot_firing_rate_overview(
     zoom_window_s: float = 0.1,
     zoom_pre_s: float = 0.01,
     figsize: tuple[float, float] = (10.0, 10.0),
+    design_image: np.ndarray | None = None,
+    patch_image: np.ndarray | None = None,
 ) -> tuple[plt.Figure, dict[str, Any]]:
     """Plot the multi-grid firing-rate overview of one long recording.
 
@@ -197,7 +201,13 @@ def plot_firing_rate_overview(
     * Row 1: relative firing-rate heatmap (left) and two burst statistics.
     * Row 2: population rate around three examples (minutes scale).
     * Row 3: rasters around the same examples (seconds scale).
-    * Row 4: rasters around the same examples (milliseconds scale).
+    * Row 4: patch-clamp traces (left) and rasters around the same examples
+      (milliseconds scale).
+
+    The panels carry the letters of Fig. 2; dashed lines show which part of a
+    row the row below enlarges. The experimental design (a) and the
+    patch-clamp traces (f) are drawings, not data: they are shown when given
+    as images.
 
     Args:
         relative_rates: Unit-by-sub-window matrix from
@@ -226,6 +236,8 @@ def plot_firing_rate_overview(
         zoom_window_s: Width of the milliseconds-scale raster windows.
         zoom_pre_s: Time shown before each onset (milliseconds-scale rasters).
         figsize: Figure size in inches.
+        design_image: Image of panel a (experimental design), or None.
+        patch_image: Image of panel f (patch-clamp traces), or None.
 
     Returns:
         The figure and a dictionary of axes: ``design``, ``heatmap``,
@@ -259,6 +271,8 @@ def plot_firing_rate_overview(
     # ---- Rows 0-1: design placeholder, heatmap, burst statistics ----------
     design_ax = figure.add_subplot(grid[0, left])
     design_ax.axis("off")
+    if design_image is not None:
+        design_ax.imshow(design_image, interpolation="lanczos")
 
     top_right = grid[0, right].subgridspec(1, 2, wspace=0.4)
     middle_right = grid[1, right].subgridspec(1, 2, wspace=0.4)
@@ -273,7 +287,7 @@ def plot_firing_rate_overview(
     plot_firing_rate_heatmap(
         relative_rates,
         ax=heatmap_ax,
-        cbar_kws={"label": "Rel. FR (to individual baseline)"},
+        cbar_kws={"label": "FR (re individual baseline)"},
         rasterized=True,  # keeps vector exports small; no visual change
     )
     heatmap_ax.set_xlabel("Time (h)")
@@ -316,7 +330,7 @@ def plot_firing_rate_overview(
         hi = np.searchsorted(time_h, start_h + rate_width_h) + 1
         ax.plot(time_h[lo:hi], rate_hz[lo:hi], color="black", alpha=0.8)
         ax.set_ylim(*rate_ylim)
-        _mark_example(ax, example, palette, scale=1 / 3600.0, mark_spontaneous=True)
+        _mark_example(ax, example, palette, scale=1 / 3600.0, mark_spontaneous=False)
         set_relative_ticks(
             ax, start_h, width=rate_width_h, x_unit="h", timescale="min",
             decimals=0, n=3,
@@ -333,8 +347,14 @@ def plot_firing_rate_overview(
         "raster_ms": (4, zoom_window_s, zoom_pre_s, 3.5, 0.8, "ms", "Time (ms)"),
     }
     raster_axes: dict[str, list[plt.Axes]] = {}
+    # the left millisecond raster gives half its width to the patch-clamp traces
+    patch_ax = figure.add_subplot(grid[4, 0:2])
+    patch_ax.axis("off")
+    if patch_image is not None:
+        patch_ax.imshow(patch_image, interpolation="lanczos")
+    columns = {"raster_s": thirds, "raster_ms": (slice(2, 4), thirds[1], thirds[2])}
     for name, (row, width, pre, size, alpha, unit, xlabel) in raster_rows.items():
-        axes_row = [figure.add_subplot(grid[row, cols]) for cols in thirds]
+        axes_row = [figure.add_subplot(grid[row, cols]) for cols in columns[name]]
         for ax, example in zip(axes_row, examples, strict=True):
             start = example.onset_s - pre
             _draw_raster(
@@ -361,6 +381,41 @@ def plot_firing_rate_overview(
 
     figure.tight_layout(h_pad=0.35)
 
+    # The drawings keep the size they have in the paper: a spans 53 % of the
+    # width at the top left, f 17.7 % at the bottom left.
+    aspect = figsize[0] / figsize[1]
+    if design_image is not None:
+        height = 0.53 * design_image.shape[0] / design_image.shape[1] * aspect
+        design_ax.set_position([0.0, 1.0 - height, 0.53, height])
+    if patch_image is not None:
+        height = 0.177 * patch_image.shape[0] / patch_image.shape[1] * aspect
+        bottom = raster_axes["raster_ms"][0].get_position().y0 - 0.02
+        patch_ax.set_position([0.0, bottom, 0.177, height])
+
+    # dashed lines from the enlarged window of a row to the panel below it
+    zoom = {"linestyle": (0, (3, 2)), "color": "black", "linewidth": 1.0}
+    for upper, lower, (pre, width, scale) in (
+        (rate_axes, raster_axes["raster_s"], (raster_pre_s, raster_window_s, 1 / 3600.0)),
+        (raster_axes["raster_s"], raster_axes["raster_ms"], (zoom_pre_s, zoom_window_s, 1.0)),
+    ):
+        for top, bottom, example in zip(upper, lower, examples, strict=True):
+            start = (example.onset_s - pre) * scale
+            y_top = top.get_ylim()[0]
+            left_x, right_x = bottom.get_xlim()
+            y_bottom = bottom.get_ylim()[1]
+            for x_top, x_bottom in ((start, left_x), (start + width * scale, right_x)):
+                figure.add_artist(ConnectionPatch(
+                    xyA=(x_top, y_top), coordsA=top.transData,
+                    xyB=(x_bottom, y_bottom), coordsB=bottom.transData, **zoom))
+
+    for ax, letter in ((design_ax, "a"), (heatmap_ax, "b"), (metric_axes[0], "c"),
+                       (rate_axes[0], "d"), (raster_axes["raster_s"][0], "e"),
+                       (patch_ax, "f"), (raster_axes["raster_ms"][0], "g")):
+        if (ax is design_ax and design_image is not None) or (
+                ax is patch_ax and patch_image is not None):
+            continue  # the drawings bring their own letter
+        panel_letter(ax, letter, dx_points=-40)
+
     return figure, {
         "design": design_ax,
         "heatmap": heatmap_ax,
@@ -368,4 +423,5 @@ def plot_firing_rate_overview(
         "rate": rate_axes,
         "raster_s": raster_axes["raster_s"],
         "raster_ms": raster_axes["raster_ms"],
+        "patch": patch_ax,
     }

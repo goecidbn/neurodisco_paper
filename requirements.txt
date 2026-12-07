@@ -15,6 +15,7 @@ neo==0.14.2
 quantities==0.16.2
 zarr==3.1.5
 tqdm==4.70.1
+cairosvg==2.9.1  # needs the cairo library (Homebrew: brew install cairo)
 ipykernel
 jupyterlab
 nbclient

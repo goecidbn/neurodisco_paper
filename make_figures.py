@@ -9,6 +9,9 @@ folder), every panel as SVG and PDF for the layout and as PNG (ndpaper.figures).
 A notebook is run as it stands and its copy with the results is written there
 as well; the notebooks of the repository are not changed.
 A figure whose recordings are missing is left out and named at the end.
+At the end the panels of Fig. 4, 5 and S8 are put together with their
+drawings, as in the paper (ndpaper.compose), in outputs/figures/; Fig. 2 and 3
+are already one figure each.
 """
 
 from __future__ import annotations
@@ -89,6 +92,17 @@ def main(chosen) -> int:
     for relative, absent in skipped:
         print(f"left out: {relative} (no NWB file of "
               f"{', '.join(f'RecID-{recid}' for recid in absent)} in data/)")
+
+    from ndpaper.compose import LAYOUTS, compose
+    ran = set(chosen or STEPS)
+    for name, layout in LAYOUTS.items():
+        folders = {part["panel"].split("/")[0] for part in layout["parts"] if "panel" in part}
+        if folders <= ran:
+            try:
+                written = compose(name)
+                print(f"{name}: {', '.join(path.name for path in written)} in {written[0].parent}")
+            except FileNotFoundError as error:
+                print(f"left out: {name} ({error})")
     return 1 if skipped else 0
 
 

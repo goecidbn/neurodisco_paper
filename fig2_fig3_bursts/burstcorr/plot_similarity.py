@@ -19,7 +19,7 @@ from matplotlib.colors import TwoSlopeNorm
 from .config import CONDITION_ORDER
 from .ranks import first_spike_latencies, latency_order, midranks
 from .similarity import rank_similarity
-from .style import CONDITION_LABELS, PALETTE, fixed_jitter, set_relative_ticks
+from .style import CONDITION_LABELS, PALETTE, fixed_jitter, panel_letter, set_relative_ticks
 
 
 def plot_precomputed_burst_rank_similarity_matrix(
@@ -251,16 +251,22 @@ def plot_condition_matrix_grid(
     condition_matrices: Mapping[str, Mapping[str, Any]],
     *,
     condition_order: Sequence[str],
-    tick_labels: Mapping[str, str] = CONDITION_LABELS,
+    palette: Mapping[str, Any] = PALETTE,
     metric: str = "kendall",
-) -> tuple[plt.Figure, list[plt.Axes]]:
-    """Plot all precomputed condition matrices without recalculation.
+    figure: Any = None,
+) -> tuple[Any, list[plt.Axes]]:
+    """Plot all precomputed condition matrices without recalculation (Fig. 3g,h).
+
+    The spontaneous matrix stands left of the six stimulation conditions;
+    every matrix is framed in the color of its condition, the rows are the
+    two coverages and the columns go up in light intensity.
 
     Args:
         condition_matrices: Mapping of precomputed condition matrix results.
         condition_order: Ordered condition keys.
-        tick_labels: Mapping from condition keys to display labels.
+        palette: Mapping from condition keys to frame colors.
         metric: Correlation metric name.
+        figure: Figure or subfigure to draw into; a new figure when None.
 
     Returns:
         Figure and list of matrix axes.
@@ -268,62 +274,60 @@ def plot_condition_matrix_grid(
     available = [key for key in condition_order if key in condition_matrices]
     spontaneous = [key for key in available if key.endswith("_nan")]
     stimulated = [key for key in available if key not in spontaneous]
-    figure = plt.figure(figsize=(2 * 3.54, 3), dpi=600)
+    if figure is None:
+        figure = plt.figure(figsize=(2 * 3.54, 3), dpi=600, layout="constrained")
     grid = figure.add_gridspec(
-        nrows=2,
-        ncols=6,
-        width_ratios=[0.12, 1.0, 1.0, 1.0, 1.0, 1.0],
-        wspace=0.15,
-        hspace=0.15,
+        nrows=1, ncols=3, width_ratios=[0.07, 1.0, 1.55], wspace=0.04
     )
-    colorbar_ax = figure.add_subplot(grid[:, 0])
+    colorbar_ax = figure.add_subplot(grid[0, 0])
     mappable = None
     used_axes: list[plt.Axes] = []
 
-    if spontaneous:
-        key = spontaneous[0]
-        ax = figure.add_subplot(grid[:, 1:3])
-        matrix_result = condition_matrices[key]
-
-        mappable = plot_precomputed_burst_rank_similarity_matrix(
-            matrix_result["display_correlations"],
-            matrix_result["display_windows"],
+    def draw(ax, key):
+        result = condition_matrices[key]
+        image = plot_precomputed_burst_rank_similarity_matrix(
+            result["display_correlations"],
+            result["display_windows"],
             ax=ax,
             fig=figure,
             add_colorbar=False,
             xlabel="",
             ylabel="",
         )
-
         ax.set_xticks([])
         ax.set_yticks([])
-        ax.set_title(tick_labels[key])
-        figure.suptitle("All-to-all burst correlations ordered by distance", fontsize=12, y=1.05)
+        for spine in ax.spines.values():
+            spine.set_edgecolor(palette[key])
+            spine.set_linewidth(5)
         used_axes.append(ax)
+        return image
 
-    stimulus_grid = grid[:, 3:6].subgridspec(2, 3, wspace=0.15, hspace=0.15)
+    if spontaneous:
+        ax = figure.add_subplot(grid[0, 1])
+        mappable = draw(ax, spontaneous[0])
+        ax.set_xlabel("spontaneous", labelpad=8)
+
+    stimulus_grid = grid[0, 2].subgridspec(2, 3, wspace=0.08, hspace=0.08)
+    stimulus_axes = []
     for index in range(6):
         ax = figure.add_subplot(stimulus_grid[index // 3, index % 3])
+        stimulus_axes.append(ax)
         if index >= len(stimulated):
             ax.set_visible(False)
             continue
-        key = stimulated[index]
-        matrix_result = condition_matrices[key]
-
-        mappable = plot_precomputed_burst_rank_similarity_matrix(
-            matrix_result["display_correlations"],
-            matrix_result["display_windows"],
-            ax=ax,
-            fig=figure,
-            add_colorbar=False,
-            xlabel="",
-            ylabel="",
+        mappable = draw(ax, stimulated[index])
+        if index % 3 == 0:
+            coverage = float(stimulated[index].split("_")[0])
+            ax.set_ylabel(f"{100 * coverage:.0f}% coverage")
+    if stimulated:
+        # light intensity rises from left to right in both rows
+        arrow = stimulus_axes[3].annotate(
+            "", xy=(3.1, -0.12), xytext=(0.1, -0.12), xycoords="axes fraction",
+            arrowprops={"arrowstyle": "-|>", "lw": 1.2, "color": "black"},
         )
-
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_title(tick_labels[key])
-        used_axes.append(ax)
+        label = stimulus_axes[4].text(0.5, -0.2, "light intensity",
+                                      transform=stimulus_axes[4].transAxes, ha="center", va="top")
+        arrow.set_in_layout(False)  # spans three axes; the label below keeps its room
 
     if mappable is not None:
         colorbar = figure.colorbar(mappable, cax=colorbar_ax)
@@ -498,8 +502,9 @@ def plot_burst_order_overview(
     spont_key: str = "spont_nan",
     palette: Mapping[str, Any] = PALETTE,
     tick_labels: Mapping[str, str] = CONDITION_LABELS,
-) -> tuple[plt.Figure, dict[str, plt.Axes], dict[str, float]]:
-    """Plot the burst-order overview figure (2 x 3 panels).
+    figure: Any = None,
+) -> tuple[Any, dict[str, plt.Axes], dict[str, float]]:
+    """Plot the burst-order overview figure (2 x 3 panels, Fig. 3a-f).
 
     Row 1: raster of example burst A with units ordered by their first-spike
     latency in A; latency ranks of A versus B with their similarity;
@@ -522,6 +527,7 @@ def plot_burst_order_overview(
         spont_key: Condition key of spontaneous activity.
         palette: Mapping from condition keys to colors.
         tick_labels: Mapping from condition keys to tick labels.
+        figure: Figure or subfigure to draw into; a new figure when None.
 
     Returns:
         Figure, axes by panel name (``raster_a``, ``rank_scatter``,
@@ -547,11 +553,12 @@ def plot_burst_order_overview(
     width = 3.54 * 2
     column_width = width / 3.0
     height_ratios = [0.8, 0.8]
-    figure = plt.figure(
-        figsize=(width, sum(height_ratios) * column_width),
-        dpi=600,
-        constrained_layout=True,
-    )
+    if figure is None:
+        figure = plt.figure(
+            figsize=(width, sum(height_ratios) * column_width),
+            dpi=600,
+            constrained_layout=True,
+        )
     grid = figure.add_gridspec(
         nrows=2, ncols=3, height_ratios=height_ratios, wspace=0.05, hspace=0.08
     )
@@ -601,3 +608,50 @@ def plot_burst_order_overview(
         ax=axes["first_burst"],
     )
     return figure, axes, {"similarity": similarity, "n_shared_units": n_shared}
+
+
+def plot_figure3(
+    spikes_by_unit: Mapping[Any, np.ndarray],
+    burst_table: pd.DataFrame,
+    first_burst_table: pd.DataFrame,
+    condition_matrices: Mapping[str, Mapping[str, Any]],
+    *,
+    window_a: tuple[float, float],
+    window_b: tuple[float, float],
+    recording_duration_h: float,
+    metric: str = "kendall",
+    min_overlap: int = 10,
+    condition_order: Sequence[str] = CONDITION_ORDER,
+    palette: Mapping[str, Any] = PALETTE,
+) -> tuple[plt.Figure, dict[str, plt.Axes], dict[str, float]]:
+    """Fig. 3 as one figure: burst order (a-f) above the matrices (g, h).
+
+    Returns:
+        Figure, axes of panels a-f by name (see :func:`plot_burst_order_overview`)
+        and the example statistics.
+    """
+    width = 3.54 * 2
+    figure = plt.figure(figsize=(width, 0.93 * width), dpi=600, layout="constrained")
+    top, bottom = figure.subfigures(2, 1, height_ratios=[1.0, 0.68], hspace=0.02)
+    _, axes, example = plot_burst_order_overview(
+        spikes_by_unit, burst_table, first_burst_table,
+        window_a=window_a, window_b=window_b,
+        recording_duration_h=recording_duration_h, metric=metric,
+        min_overlap=min_overlap, condition_order=condition_order,
+        palette=palette, figure=top,
+    )
+    _, matrix_axes = plot_condition_matrix_grid(
+        condition_matrices, condition_order=condition_order, palette=palette,
+        metric=metric, figure=bottom,
+    )
+    # the same axis label as e: the caption says that f holds the first bursts
+    axes["first_burst"].set_ylabel(axes["violin"].get_ylabel())
+    for letter, name in zip("abcdef", ("raster_a", "raster_b", "rank_scatter",
+                                       "similarity_over_time", "violin", "first_burst")):
+        panel_letter(axes[name], letter, dx_points=-48 if name != "first_burst" else -40)
+    if matrix_axes:
+        panel_letter(bottom.axes[0], "g", dx_points=-34)  # the colorbar, drawn first
+    if len(matrix_axes) > 1:
+        panel_letter(matrix_axes[1], "h", dx_points=-34)
+    return figure, axes, example
+

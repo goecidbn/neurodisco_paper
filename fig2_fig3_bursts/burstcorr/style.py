@@ -172,3 +172,13 @@ def set_relative_ticks(
         FuncFormatter(lambda v, pos, xmin=xmin, factor=factor, dec=decimals:
                       f"{((v - xmin) * factor):.{dec}f}")
     )
+
+
+def panel_letter(ax: Any, letter: str, dx_points: float = -34, dy_points: float = 4) -> None:
+    """Bold panel letter above the top left corner of ``ax``, as in the paper."""
+    text = ax.annotate(letter, xy=(0, 1), xycoords="axes fraction",
+                       xytext=(dx_points, dy_points), textcoords="offset points",
+                       ha="left", va="bottom", fontsize=12, fontweight="bold",
+                       annotation_clip=False)
+    text.set_in_layout(True)
+

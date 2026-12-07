@@ -26,6 +26,7 @@ dependencies = [
   "toml",
   "zarr>=3",
   "tqdm",
+  "cairosvg",  # PDF and PNG of the composed figures; needs the cairo library
 ]
 
 [project.optional-dependencies]
