@@ -64,3 +64,25 @@ def test_panel_4a_draws_the_two_strongest_fields(recording):
     for row in rows:
         assert row["peak_z"] > 8 and -30 < row["peak_ms"] <= 0
     assert len(figure.axes) >= 10          # two units, five lags
+
+
+def test_s8a_and_s8b_share_one_colour_scale():
+    """The tiles of both panels take the scale of the strongest, and the bar follows."""
+    import matplotlib.pyplot as plt
+
+    weak, achse = plt.subplots()
+    achse.imshow(np.array([[0.5, 0.0], [0.0, -0.2]]), vmin=-0.5, vmax=0.5)
+    strong, axes = plt.subplots(1, 2)
+    for nummer, achse in enumerate(axes):
+        picture = achse.imshow(np.array([[-3.0, 0.0], [0.0, 1.0 + nummer]]),
+                               vmin=-2, vmax=2)
+    bar = strong.colorbar(picture, ax=list(axes))
+
+    assert paper_figures.share_scale(weak, strong) == 3
+    tiles = [image for figure in (weak, strong) for achse in figure.axes
+             for image in achse.images]
+    assert len(tiles) == 3
+    assert all(image.get_clim() == (-3, 3) for image in tiles)
+    assert (bar.norm.vmin, bar.norm.vmax) == (-3, 3)
+    plt.close(weak)
+    plt.close(strong)

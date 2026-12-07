@@ -17,7 +17,8 @@ Panels B, C, D, F and G of Fig. 4 are not from this data and are not here.
 - `paper_numbers.py`: one function per claim in the text, named after the
   claim, and the setting the paper ran on (`SETTING`).
 - `paper_figures.py`: one function per panel. Each returns the figure and
-  the numbers its caption states.
+  the numbers its caption states. S8A and S8B share one colour scale
+  (`share_scale`), and the colour bar next to S8B serves both.
 - `Methods_Paper.ipynb`: calls both, explains what every map is, and writes
   the panels and the numbers to `outputs/fig4/`. The results stored in the
   notebook are those of the recordings of the paper.

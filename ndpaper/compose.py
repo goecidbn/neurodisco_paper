@@ -63,13 +63,14 @@ LAYOUTS: dict[str, dict] = {
              "box": (1276, 632, 1500, 1200), "letter": ("f", 1260, 640)},
         ],
     },
+    # a: both neurons in one row; b: two rows, with the colour bar of both
     "FigS8": {
-        "width_mm": 180, "reference": (1500, 1240),
+        "width_mm": 180, "reference": (1500, 740),
         "parts": [
-            {"panel": "fig4/FigS8A.svg", "crop": (0, 0.08, 1, 1),
-             "box": (22, 10, 1500, 600), "letter": ("a", 8, 24)},
-            {"panel": "fig4/FigS8B.svg", "crop": (0, 0.09, 1, 1),
-             "box": (22, 640, 1500, 1240), "letter": ("b", 8, 654)},
+            {"panel": "fig4/FigS8A.svg", "crop": (0, 0.12, 1, 1),
+             "box": (22, 10, 1500, 285), "letter": ("a", 8, 24)},
+            {"panel": "fig4/FigS8B.svg", "crop": (0, 0.085, 1, 1),
+             "box": (22, 300, 1500, 740), "letter": ("b", 8, 314)},
         ],
     },
 }

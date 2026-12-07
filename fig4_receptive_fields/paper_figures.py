@@ -191,6 +191,11 @@ def panel_s8a(recid=1033, units=None, shares=(0.01, 0.1, 1.0), setting=None,
     compared: z grows with the square root of the sample and would make the
     largest sample look strongest for that reason alone. All six tiles share
     one scale for the same reason.
+
+    The neurons stand side by side in one row, three tiles each, and are
+    named Neuron 1 and 2 as in the caption; their channels are in the
+    numbers. The panel has no colour bar: share_scale gives it the scale of
+    S8B, whose bar serves both panels.
     """
     export, data, setting = data_of(recid, "", setting)
     lag = setting["lag"]
@@ -201,10 +206,16 @@ def panel_s8a(recid=1033, units=None, shares=(0.01, 0.1, 1.0), setting=None,
     if units is None:
         units = strongest_units(recid, 2, dict(setting, which=""))
 
-    figure, axes = plt.subplots(len(units), len(shares), squeeze=False,
-                                figsize=(2.2 * len(shares), 2.4 * len(units)))
+    # one column per tile, a narrow empty one between the neurons for the
+    # name of the second
+    gap = 0.3
+    ratios = ([1] * len(shares) + [gap]) * len(units)
+    ratios = ratios[:-1]
+    tiles = [column for column, ratio in enumerate(ratios) if ratio == 1]
+    figure = plt.figure(figsize=(1.75 * sum(ratios), 2.3), layout="constrained")
+    grid = figure.add_gridspec(1, len(ratios), width_ratios=ratios)
     found, bilder = [], []
-    for zeile, name in enumerate(units):
+    for nummer, name in enumerate(units):
         row = data.unit(name)
         train = counts[row, frames].astype(np.int64)
         total = int(train.sum())
@@ -214,29 +225,27 @@ def panel_s8a(recid=1033, units=None, shares=(0.01, 0.1, 1.0), setting=None,
                                 thinned[None, :], np.arange(len(frames)),
                                 lags=(0,), correction=setting["correction"])
             effect = piece.z[0, :, :, 0] / np.sqrt(max(piece.n_effective[0], 1))
-            achse = axes[zeile, spalte]
+            achse = figure.add_subplot(grid[0, tiles[nummer * len(shares) + spalte]])
             achse.set_xticks([])
             achse.set_yticks([])
             n = int(thinned.sum())
             minutes = n / max(total, 1) * seconds / 60
-            achse.set_title("{} spikes\n(~ {:.1f} min)".format(n, minutes),
+            achse.set_title("{} spikes\n(≈ {:.1f} min)".format(n, minutes),
                             fontsize=8)
+            if spalte == 0:
+                achse.set_ylabel(f"Neuron {nummer + 1}", fontsize=9)
             bilder.append((achse, effect))
-            found.append({"unit": name, "share": share, "n_spikes": n,
-                          "minutes": minutes,
+            found.append({"neuron": nummer + 1, "unit": name,
+                          "rate_hz": total / seconds, "share": share,
+                          "n_spikes": n, "minutes": minutes,
                           "effect_peak": float(np.abs(effect).max()),
                           "z_peak": float(np.abs(piece.z[0, :, :, 0]).max())})
-        axes[zeile, 0].set_ylabel("{}\n{:.2f} Hz".format(
-            name, total / seconds), fontsize=8)
 
     #  one scale over all six tiles, which is the point of the effect size
     grenze = max(float(np.abs(effect).max()) for _, effect in bilder)
     for achse, effect in bilder:
-        picture = achse.imshow(effect, cmap="RdBu_r", vmin=-grenze,
-                               vmax=grenze, interpolation="nearest")
-    bar = figure.colorbar(picture, ax=axes.ravel().tolist(), fraction=0.03,
-                          pad=0.02)
-    bar.set_label("effect size", fontsize=8)
+        achse.imshow(effect, cmap="RdBu_r", vmin=-grenze, vmax=grenze,
+                     interpolation="nearest")
     figure.suptitle(f"Supplementary Figure 8a — RecID-{recid}", fontsize=10)
     return figure, found
 
@@ -328,7 +337,7 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
     frame_of = (np.asarray(piece.frame) if piece.frame is not None else None)
 
     figure, axes = plt.subplots(len(chosen), per_row, squeeze=False,
-                                figsize=(1.75 * per_row, 2.5 * len(chosen)))
+                                figsize=(1.75 * per_row, 2.0 * len(chosen)))
     found, bilder = [], []
     for zeile, (coverage, numbers) in enumerate(chosen):
         for spalte in range(per_row):
@@ -363,7 +372,7 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
                 "peak_column": flat % effect.shape[1],
                 "z_peak": float(np.abs(sta.z[0, :, :, 0]).max())})
             bilder.append((achse, effect))
-            achse.set_title("{:.1f} h\n{} Spikes".format(
+            achse.set_title("{:.1f} h\n{} spikes".format(
                 hour, found[-1]["n_spikes"]), fontsize=7)
         axes[zeile, 0].set_ylabel(f"{100 * coverage:.0f}% coverage",
                                   fontsize=8)
@@ -377,8 +386,25 @@ def panel_s8b(recid=1019, unit=None, per_row: int = 8,
     # out of one column makes that tile smaller than the fifteen next to it,
     # and in a figure whose whole point is that the tiles are comparable
     # that is the one thing it must not look like.
-    figure.colorbar(picture, ax=axes.ravel().tolist(), fraction=0.02,
-                    pad=0.015)
+    bar = figure.colorbar(picture, ax=axes.ravel().tolist(), fraction=0.02,
+                          pad=0.015)
+    bar.set_label("effect size", fontsize=8)
     figure.suptitle(f"Supplementary Figure 8b — RecID-{recid}, {unit}",
                     fontsize=10)
     return figure, found
+
+
+def share_scale(*figures) -> float:
+    """Give every tile of ``figures`` one colour scale; returns its limit.
+
+    S8A and S8B stand in one figure with one colour bar, the one of S8B, so
+    their tiles take the scale of the strongest tile of either. The effect
+    size is what makes maps on different numbers of spikes comparable on one
+    scale. A colour bar follows the tile it was made from.
+    """
+    tiles = [image for figure in figures for achse in figure.axes
+             for image in achse.images]
+    grenze = max(float(np.abs(image.get_array()).max()) for image in tiles)
+    for image in tiles:
+        image.set_clim(-grenze, grenze)
+    return grenze
