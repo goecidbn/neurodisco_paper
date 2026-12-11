@@ -17,7 +17,10 @@ Panels B, C, D, F and G of Fig. 4 are not from this data and are not here.
 - `paper_numbers.py`: one function per claim in the text, named after the
   claim, and the setting the paper ran on (`SETTING`).
 - `paper_figures.py`: one function per panel. Each returns the figure and
-  the numbers its caption states. S8A and S8B share one colour scale
+  the numbers its caption states. The z maps of 4A and 4E are linear and
+  white at 0, with one colour bar per panel: 4A from -15 to 67, each sign
+  with its own slope, 4E from -40 to 40 (`SCALE_4A`, `SCALE_4E` and their
+  ticks). S8A and S8B share one colour scale
   (`share_scale`), and the colour bar next to S8B serves both. Each tile
   of S8B names its hour, counted from the first block, and the voltage of
   the LED driver in its block, which the NWB file of RecID 1019 holds

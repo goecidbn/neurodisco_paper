@@ -26,7 +26,7 @@ from paper_numbers import (                                       # noqa: E402
     NOMINAL, SETTING, export_of, normalised, select,
 )
 from pyrave.rfanalysis import (                                   # noqa: E402
-    analysis_frames, binned, compute_sta, find_clusters, plot_z_map, sta_of,
+    analysis_frames, binned, compute_sta, find_clusters, sta_of,
 )
 from pyrave.stim import classify_blocks, select_kind              # noqa: E402
 
@@ -53,6 +53,38 @@ def _label(lag, bin_ms) -> str:
     return f"{lag * bin_ms:+.0f} ms" if lag else "Spike"
 
 
+# The colour scales of the z maps: linear, white at 0, the ends (smallest,
+# largest z) and the ticks of the bar. Weak pixels stay nearly white.
+# 4a has its own slope for each sign, so that the shadow at -104 ms (z about
+# -11) reads as clearly as the field (z about 66); 4e is symmetric.
+SCALE_4A, TICKS_4A = (-15, 67), (-15, -10, -5, 30, 60)
+SCALE_4E, TICKS_4E = (-40, 40), (-40, -20, 0, 20, 40)
+
+
+def draw_maps(figure, axes, tiles, scale, ticks):
+    """Draws (axis, z map, title) tiles on one linear scale with one bar for all.
+
+    The scale is white at 0 and runs to scale[0] in blue and to scale[1] in
+    red, each sign with its own slope. The bar takes its room from every tile
+    alike, so none comes out smaller than the others.
+    """
+    from matplotlib.colors import TwoSlopeNorm
+
+    norm = TwoSlopeNorm(vcenter=0.0, vmin=scale[0], vmax=scale[1])
+    for achse, z_map, title in tiles:
+        picture = achse.imshow(z_map, cmap="RdBu_r", norm=norm,
+                               interpolation="nearest")
+        achse.set_xticks([]), achse.set_yticks([])
+        achse.set_title(title, fontsize=10)
+    figure.tight_layout()
+    bar = figure.colorbar(picture, ax=np.ravel(axes).tolist(), fraction=0.02,
+                          pad=0.02)
+    bar.set_ticks(list(ticks))
+    bar.set_ticklabels([f"{tick:g}" for tick in ticks])
+    bar.set_label("z-score")
+    return bar
+
+
 def strongest_units(recid, n: int = 2, setting=None) -> list:
     """The units with the strongest map, which is what a panel shows."""
     _, data, setting = data_of(recid, "first", setting)
@@ -65,7 +97,8 @@ def strongest_units(recid, n: int = 2, setting=None) -> list:
 
 # ------------------------------------------------------------- Figure 4A
 
-def panel_4a(recid=1108, units=None, setting=None):
+def panel_4a(recid=1108, units=None, setting=None, scale=SCALE_4A,
+             ticks=TICKS_4A):
     """Two receptive fields, one row each, five lags across the columns."""
     export, data, setting = data_of(recid, "first", setting)
     bin_ms = float(np.median(data.durations)) / 1000
@@ -75,7 +108,7 @@ def panel_4a(recid=1108, units=None, setting=None):
     figure, axes = plt.subplots(len(units), len(LAGS_4A),
                                 figsize=(2.1 * len(LAGS_4A), 2.3 * len(units)),
                                 squeeze=False)
-    found = []
+    found, tiles = [], []
     for zeile, name in enumerate(units):
         row = sta.unit(name)
         peak_lag, _, _ = sta.peak_pixel(row)
@@ -86,22 +119,20 @@ def panel_4a(recid=1108, units=None, setting=None):
                       "peak_ms": peak_lag * bin_ms,
                       "shadow_z_at_100ms": shadow})
         for spalte, lag in enumerate(LAGS_4A):
-            achse = axes[zeile, spalte]
-            plot_z_map(sta.map_of(row, lag=lag), threshold=setting["threshold"],
-                       axis=achse, bar=(spalte == len(LAGS_4A) - 1),
-                       title=_label(lag, bin_ms) if zeile == 0 else "")
-            if spalte == 0:
-                achse.set_ylabel("{} spikes".format(
-                    int(sta.n_spikes[row])), fontsize=8)
+            tiles.append((axes[zeile, spalte], sta.map_of(row, lag=lag),
+                          _label(lag, bin_ms) if zeile == 0 else ""))
+        axes[zeile, 0].set_ylabel("{} spikes".format(int(sta.n_spikes[row])),
+                                  fontsize=8)
     figure.suptitle(f"Figure 4a — RecID-{recid}, first poisson hour, "
                     f"{bin_ms:.2f} ms bins", fontsize=10)
-    figure.tight_layout()
+    draw_maps(figure, axes, tiles, scale, ticks)
     return figure, found
 
 
 # ------------------------------------------------------------- Figure 4E
 
-def panel_4e(recid=1108, units=None, setting=None):
+def panel_4e(recid=1108, units=None, setting=None, scale=SCALE_4E,
+             ticks=TICKS_4E):
     """Two cells, their map in the first hour and in the last."""
     maps, counts, peaks = {}, {}, {}
     for which in ("first", "last"):
@@ -124,16 +155,14 @@ def panel_4e(recid=1108, units=None, setting=None):
     gap = hours_between(recid)
     figure, axes = plt.subplots(len(units), 2, squeeze=False,
                                 figsize=(5.6, 2.7 * len(units)))
-    found = []
+    found, tiles = [], []
     for zeile, name in enumerate(units):
         for spalte, which in enumerate(("first", "last")):
             sta = maps[which]
-            plot_z_map(sta.map_of(sta.unit(name), lag=setting["lag"]),
-                       threshold=setting["threshold"], axis=axes[zeile, spalte],
-                       bar=(spalte == 1),
-                       title="{} spikes".format(counts[which][name]))
-            if spalte == 0:
-                axes[zeile, spalte].set_ylabel(name, fontsize=8)
+            tiles.append((axes[zeile, spalte],
+                          sta.map_of(sta.unit(name), lag=setting["lag"]),
+                          "{} spikes".format(counts[which][name])))
+        axes[zeile, 0].set_ylabel(name, fontsize=8)
         found.append({"unit": name,
                       "spikes_first": counts["first"][name],
                       "spikes_last": counts["last"][name],
@@ -141,7 +170,7 @@ def panel_4e(recid=1108, units=None, setting=None):
                       "peak_z_last": peaks["last"][name]})
     figure.suptitle(f"Figure 4e — RecID-{recid}, {gap:.0f} h of correlated "
                     f"stimulation between the two windows", fontsize=10)
-    figure.tight_layout()
+    draw_maps(figure, axes, tiles, scale, ticks)
     return figure, found
 
 
