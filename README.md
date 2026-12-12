@@ -59,7 +59,9 @@ part of the receptive field analysis that Fig. 4, S8 and 5F use
 ## Data
 
 The figures read nine recordings, one NWB file each. They are not part of
-the repository; [data/README.md](data/README.md) says where they come from,
+the repository but on DANDI, Dandiset
+[002174](https://dandiarchive.org/dandiset/002174/draft) (a draft for now);
+[data/README.md](data/README.md) says how to download them,
 what such a file holds and how the code finds it. Put the files into `data/`
 (or point `NEURODISCO_DATA` at their folder) and check with
 
