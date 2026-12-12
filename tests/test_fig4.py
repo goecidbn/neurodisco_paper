@@ -66,6 +66,23 @@ def test_panel_4a_draws_the_two_strongest_fields(recording):
     assert len(figure.axes) >= 10          # two units, five lags
 
 
+def test_panel_4a_has_one_linear_scale_white_at_zero(recording):
+    """All ten tiles on the scale of the paper, -15 to 67 with 0 white, and one bar with its ticks."""
+    import matplotlib.pyplot as plt
+
+    figure, _ = paper_figures.panel_4a(synthetic.RECID)
+    tiles = [image for achse in figure.axes for image in achse.images]
+    assert len(tiles) == 10
+    norm = tiles[0].norm
+    assert all(image.norm is norm for image in tiles)
+    assert (norm.vmin, norm.vcenter, norm.vmax) == (-15, 0, 67)
+    assert norm(-15) == 0 and norm(0) == 0.5 and norm(67) == 1
+    bars = [achse for achse in figure.axes if not achse.images]
+    assert len(bars) == 1
+    assert list(bars[0].get_yticks()) == [-15, -10, -5, 30, 60]
+    plt.close(figure)
+
+
 def test_panel_s8b_names_the_hour_and_voltage_of_each_block(recording):
     """Blocks 1 and 3 are 8 %, at 5.2 and 6.0 V; block 2, the next after block 1, is 25 % at 6.0 V."""
     unit = next(iter(PLANTED))
