@@ -11,9 +11,16 @@ python -m ndpaper.data
 
 says which of them are found.
 
-**Where the files come from.** The NWB files are not in a public archive
-yet. Once they are, this section names the archive and its DOI, and
-`recordings.toml` holds the checksum of every file.
+**Where the files come from.** The nine NWB files are in Dandiset
+[002174](https://dandiarchive.org/dandiset/002174/draft) on DANDI. It is
+still a draft, without a DOI: once it is published, this section names the
+DOI of its version. `recordings.toml` holds the checksum of every file, and
+the files on DANDI have the same. To put them into this folder (with
+`pip install dandi`):
+
+```bash
+dandi download https://dandiarchive.org/dandiset/002174/draft
+```
 
 ## How a file is found
 
