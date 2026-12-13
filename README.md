@@ -1,5 +1,7 @@
 # NeuroDisco: code of the figures
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25140158.svg)](https://doi.org/10.5281/zenodo.25140158)
+
 The code that makes the data figures of
 
 > Adler CS, Schwarz F, Kerger HZ, et al. *NeuroDisco: Interfacing neuronal
@@ -136,10 +138,12 @@ brought here with their history (`git log -- fig5_frozen_noise`):
 - **The rest of pyrave.** Of the receptive field analysis only the part that
   Fig. 4, S8 and 5F call is here, copied from pyrave 1.0.0
   ([pyrave/README.md](pyrave/README.md)).
-- **The recordings.**
+- **The recordings.** They are on DANDI ([Data](#data)).
 
 ## License and citation
 
 The code is under the GNU Affero General Public License, version 3 or later
 ([LICENSE](LICENSE)). To cite it, cite the paper; [CITATION.cff](CITATION.cff)
-has the entry.
+has the entry. The code itself is archived on Zenodo, with the DOI
+[10.5281/zenodo.25140158](https://doi.org/10.5281/zenodo.25140158) for all
+versions; it leads to the newest.
