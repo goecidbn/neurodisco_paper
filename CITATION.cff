@@ -3,6 +3,9 @@ message: "If you use this code, please cite the paper it belongs to."
 title: "NeuroDisco: code of the figures"
 type: software
 version: 1.0.0
+date-released: 2026-12-13
+# The DOI of all versions on Zenodo.
+doi: "10.5281/zenodo.25140158"
 license: AGPL-3.0-or-later
 repository-code: "https://github.com/goecidbn/neurodisco_paper"
 # The authors of the code; the paper and all its authors are below.
