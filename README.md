@@ -4,7 +4,7 @@ The code that makes the data figures of
 
 > Adler CS, Schwarz F, Kerger HZ, et al. *NeuroDisco: Interfacing neuronal
 > populations - cell by cell, millisecond by millisecond, day by day.*
-> bioRxiv 2026. <https://www.biorxiv.org/content/10.64898/2026.11.08.764989v1>
+> bioRxiv 2026. <https://doi.org/10.64898/2026.11.08.764989>
 
 It starts from one NWB file per recording, with the sorted spikes and the
 synced light stimulus in it, and ends at the panels. Spike sorting and the
